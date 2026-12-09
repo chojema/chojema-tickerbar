@@ -109,14 +109,54 @@ internal sealed record TickerItem(string Text, DateTimeOffset? DueAt = null, boo
     }
 }
 
+internal sealed record DeletedTickerItem(TickerItem Item, DateTimeOffset DeletedAt)
+{
+    [JsonIgnore]
+    public DateTime DeletedLocalTime => DeletedAt.LocalDateTime;
+}
+
 internal sealed record TickerState
 {
     public TickerItem[] Items { get; init; } = [];
+    public DeletedTickerItem[] DeletedItems { get; init; } = [];
     public bool AlwaysOnTop { get; init; }
     public bool AtBottom { get; init; }
     public bool MoveLeftToRight { get; init; }
     public bool ShowCurrentDate { get; init; } = true;
     public string? Monitor { get; init; }
+
+    public TickerState PruneDeletedItems(DateTimeOffset now)
+    {
+        var retained = DeletedItems
+            .Where(entry => entry.DeletedAt > now.AddDays(-30))
+            .OrderByDescending(entry => entry.DeletedAt)
+            .Take(100)
+            .ToArray();
+        return retained.SequenceEqual(DeletedItems) ? this : this with { DeletedItems = retained };
+    }
+
+    public TickerState DeleteItem(int index, DateTimeOffset now)
+    {
+        var updated = this with
+        {
+            Items = Items.Where((_, itemIndex) => itemIndex != index).ToArray(),
+            DeletedItems = [new(Items[index], now), .. DeletedItems]
+        };
+        return updated.PruneDeletedItems(now);
+    }
+
+    public TickerState? RestoreItem(DeletedTickerItem entry, TickerItem item, DateTimeOffset now)
+    {
+        var retained = PruneDeletedItems(now);
+        if (!retained.DeletedItems.Any(candidate => ReferenceEquals(candidate, entry)))
+            return null;
+
+        return retained with
+        {
+            Items = [.. Items, item],
+            DeletedItems = retained.DeletedItems.Where(candidate => !ReferenceEquals(candidate, entry)).ToArray()
+        };
+    }
 
     public IEnumerable<TickerItem> ActiveItems(DateTimeOffset now) => Items
         .Where(item => !item.Completed &&
@@ -163,16 +203,20 @@ internal sealed record TickerState
     {
         using FileStream file = File.OpenRead(path);
         var state = JsonSerializer.Deserialize<TickerState>(file);
-        if (state is null || state.Items is null || state.Items.Any(item =>
-            item is null || string.IsNullOrWhiteSpace(item.Text) || !Enum.IsDefined(item.Repeat) ||
-            (item.Repeat != RepeatInterval.None && item.CalendarDate is null) ||
-            (item.DueAt is not null && item.DueDate is not null) || item.RepeatDay is < 1 or > 31))
+        if (state is null || state.Items is null || state.Items.Any(IsInvalidItem) ||
+            state.DeletedItems is null || state.DeletedItems.Any(entry =>
+                entry is null || entry.DeletedAt == default || IsInvalidItem(entry.Item)))
         {
             throw new JsonException("일정과 메모 파일의 형식이 올바르지 않습니다.");
         }
 
         return state;
     }
+
+    private static bool IsInvalidItem(TickerItem? item) =>
+        item is null || string.IsNullOrWhiteSpace(item.Text) || !Enum.IsDefined(item.Repeat) ||
+        (item.Repeat != RepeatInterval.None && item.CalendarDate is null) ||
+        (item.DueAt is not null && item.DueDate is not null) || item.RepeatDay is < 1 or > 31;
 
     public void Save(string path)
     {

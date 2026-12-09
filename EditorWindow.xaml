@@ -129,8 +129,8 @@
 
         <TextBlock Text="Chojema TickerBar" Style="{DynamicResource TitleTextBlockStyle}" Margin="0,0,0,8" />
 
-        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0,16,0,0">
-            <TabItem Header="일정과 메모">
+        <TabControl x:Name="EditorTabs" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0,16,0,0">
+            <TabItem x:Name="ItemsTab" Header="일정과 메모">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -191,6 +191,8 @@
                                         <TextBlock Text="삭제" />
                                     </StackPanel>
                                 </Button>
+                                <Button x:Name="CancelRestoreButton" DockPanel.Dock="Left" Content="취소"
+                                        Click="CancelRestore_Click" Visibility="Collapsed" />
                             </DockPanel>
 
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,12,0">
@@ -276,6 +278,38 @@
                         </Border>
                     </Popup>
                 </Grid>
+            </TabItem>
+
+            <TabItem x:Name="DeletedTab" Header="삭제한 항목">
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="8,4,4,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="EditRestoreButton" Content="수정 후 복원" Click="EditRestore_Click"
+                                        Margin="0,0,8,0" IsEnabled="False" />
+                                <Button x:Name="RestoreButton" Content="복원" Click="Restore_Click" IsEnabled="False"
+                                        Style="{DynamicResource AccentButtonStyle}" />
+                            </StackPanel>
+                            <TextBlock Text="삭제한 항목은 30일 동안 최대 100개 보관됩니다."
+                                       TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        </DockPanel>
+                        <DataGrid x:Name="DeletedGrid" IsVisibleChanged="DeletedGrid_IsVisibleChanged"
+                                  SelectionChanged="DeletedGrid_SelectionChanged"
+                                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                  CanUserReorderColumns="False" CanUserSortColumns="False"
+                                  CanUserResizeRows="False" SelectionMode="Single"
+                                  HeadersVisibility="Column" GridLinesVisibility="None"
+                                  Background="Transparent" BorderThickness="0" RowHeight="40"
+                                  AutomationProperties.Name="삭제한 항목 목록">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="내용" Binding="{Binding Item.Text}" Width="*" />
+                                <DataGridTextColumn Header="일정" Binding="{Binding Item.DisplayTime}" Width="140" />
+                                <DataGridTextColumn Header="반복" Binding="{Binding Item.RepeatLabel}" Width="64" />
+                                <DataGridTextColumn Header="삭제 시각" Binding="{Binding DeletedLocalTime, StringFormat=yyyy-MM-dd HH:mm}" Width="170" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
             </TabItem>
 
             <TabItem Header="표시 설정">

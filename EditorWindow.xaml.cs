@@ -19,6 +19,7 @@ public partial class EditorWindow : Window
     private static readonly string[] TimeInputs = [DateTimeFormat, "yyyy-M-d HH:mm", "M-d HH:mm", "M/d HH:mm"];
     private readonly Action<TickerState> save;
     private TickerState state;
+    private DeletedTickerItem? editingDeleted;
 
     internal EditorWindow(TickerState state, Action<TickerState> save)
     {
@@ -70,10 +71,15 @@ public partial class EditorWindow : Window
         MonitorPicker.SelectionChanged += Monitor_SelectionChanged;
     }
 
-    private void Items_SelectionChanged(object sender, SelectionChangedEventArgs e) => SetFields();
+    private void Items_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        editingDeleted = null;
+        SetFields();
+    }
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
+        editingDeleted = null;
         ItemsGrid.SelectedIndex = -1;
         SetFields();
         Report("");
@@ -82,16 +88,18 @@ public partial class EditorWindow : Window
 
     private void SetFields()
     {
-        var item = ItemsGrid.SelectedItem as TickerItem;
+        var item = editingDeleted?.Item ?? ItemsGrid.SelectedItem as TickerItem;
         ItemText.Text = item?.Text ?? "";
         DueText.Text = item?.DueDate?.ToString(DayFormat, CultureInfo.InvariantCulture) ??
             item?.DueAt?.ToLocalTime().ToString(DateTimeFormat, CultureInfo.InvariantCulture) ?? "";
         PinnedCheck.IsChecked = item?.Pinned ?? false;
         RepeatPicker.SelectedIndex = (int)(item?.Repeat ?? RepeatInterval.None);
         CompletedCheck.IsChecked = item?.Completed ?? false;
-        SaveItemButton.Content = item is null ? "항목 추가" : "항목 저장";
-        EditorTitle.Text = item is null ? "새 항목" : "항목 편집";
-        DeleteButton.IsEnabled = item is not null;
+        SaveItemButton.Content = editingDeleted is not null ? "복원" : item is null ? "항목 추가" : "항목 저장";
+        EditorTitle.Text = editingDeleted is not null ? "수정 후 복원" : item is null ? "새 항목" : "항목 편집";
+        DeleteButton.IsEnabled = ItemsGrid.SelectedIndex >= 0;
+        DeleteButton.Visibility = editingDeleted is null ? Visibility.Visible : Visibility.Collapsed;
+        CancelRestoreButton.Visibility = editingDeleted is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private (DateTimeOffset? Time, DateOnly? Day)? ReadSchedule()
@@ -218,9 +226,7 @@ public partial class EditorWindow : Window
             return;
         }
 
-        var items = new List<TickerItem>(state.Items);
-        int index = ItemsGrid.SelectedIndex;
-        var previous = ItemsGrid.SelectedItem as TickerItem;
+        var previous = editingDeleted?.Item ?? ItemsGrid.SelectedItem as TickerItem;
         var item = new TickerItem(text, due, !hasDate && PinnedCheck.IsChecked == true,
             CompletedCheck.IsChecked == true, repeat, DueDate: day);
         if (previous is not null && previous.Repeat == repeat && previous.CalendarDate == item.CalendarDate)
@@ -235,6 +241,14 @@ public partial class EditorWindow : Window
             Report("다음 반복 시각이 지원하는 날짜 범위를 벗어납니다.");
             return;
         }
+        if (editingDeleted is { } entry)
+        {
+            Restore(entry, item);
+            return;
+        }
+
+        var items = new List<TickerItem>(state.Items);
+        int index = ItemsGrid.SelectedIndex;
         if (index >= 0)
             items[index] = item;
         else
@@ -255,16 +269,78 @@ public partial class EditorWindow : Window
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         int index = ItemsGrid.SelectedIndex;
-        if (index < 0 || MessageBox.Show(this, "선택한 항목을 삭제하시겠습니까?", Title,
+        if (index < 0 || MessageBox.Show(this, "선택한 항목을 ‘삭제한 항목’으로 옮기시겠습니까?", Title,
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
-        var items = new List<TickerItem>(state.Items);
-        items.RemoveAt(index);
-        if (Persist(state with { Items = items.ToArray() }, "항목을 삭제했습니다."))
+        if (Persist(state.DeleteItem(index, DateTimeOffset.UtcNow), "‘삭제한 항목’으로 옮겼습니다."))
         {
             ItemsGrid.ItemsSource = state.Items;
-            ItemsGrid.SelectedIndex = Math.Min(index, items.Count - 1);
+            ItemsGrid.SelectedIndex = Math.Min(index, state.Items.Length - 1);
+        }
+    }
+
+    private void DeletedGrid_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if ((bool)e.NewValue)
+            RefreshDeletedItems();
+    }
+
+    private void RefreshDeletedItems() =>
+        DeletedGrid.ItemsSource = state.PruneDeletedItems(DateTimeOffset.UtcNow).DeletedItems;
+
+    private void DeletedGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        EditRestoreButton.IsEnabled = RestoreButton.IsEnabled = DeletedGrid.SelectedItem is DeletedTickerItem;
+
+    private void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        if (DeletedGrid.SelectedItem is DeletedTickerItem entry)
+            Restore(entry, entry.Item);
+    }
+
+    private void EditRestore_Click(object sender, RoutedEventArgs e)
+    {
+        if (DeletedGrid.SelectedItem is not DeletedTickerItem entry)
+            return;
+
+        ItemsGrid.SelectedIndex = -1;
+        editingDeleted = entry;
+        EditorTabs.SelectedItem = ItemsTab;
+        SetFields();
+        Report("");
+        ItemText.Focus();
+    }
+
+    private void CancelRestore_Click(object sender, RoutedEventArgs e) => ShowDeletedItems();
+
+    private void ShowDeletedItems()
+    {
+        editingDeleted = null;
+        SetFields();
+        EditorTabs.SelectedItem = DeletedTab;
+        RefreshDeletedItems();
+        Report("");
+        DeletedGrid.Focus();
+    }
+
+    private void Restore(DeletedTickerItem entry, TickerItem item)
+    {
+        var updated = state.RestoreItem(entry, item, DateTimeOffset.UtcNow);
+        if (updated is null)
+        {
+            ShowDeletedItems();
+            Report("보관 기간이 지나거나 목록에서 정리된 항목입니다.");
+            return;
+        }
+
+        if (Persist(updated, "항목을 복원했습니다."))
+        {
+            editingDeleted = null;
+            ItemsGrid.ItemsSource = state.Items;
+            EditorTabs.SelectedItem = ItemsTab;
+            ItemsGrid.SelectedIndex = state.Items.Length - 1;
+            ItemsGrid.ScrollIntoView(ItemsGrid.SelectedItem);
+            ItemsGrid.Focus();
         }
     }
 
@@ -283,6 +359,7 @@ public partial class EditorWindow : Window
     {
         try
         {
+            updated = updated.PruneDeletedItems(DateTimeOffset.UtcNow);
             save(updated);
             state = updated;
             Report(success);

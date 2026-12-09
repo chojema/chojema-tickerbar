@@ -60,6 +60,21 @@ internal sealed class App : Application
             return;
         }
 
+        var retained = state.PruneDeletedItems(DateTimeOffset.UtcNow);
+        if (!ReferenceEquals(retained, state))
+        {
+            state = retained;
+            try
+            {
+                state.Save(statePath);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show($"보관 기간이 지난 항목을 저장 파일에서 정리할 수 없습니다.\n\n{error.Message}",
+                    "Chojema TickerBar", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         menu = new Forms.ContextMenuStrip
         {
             Font = new Font("Segoe UI", 10f),

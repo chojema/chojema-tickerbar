@@ -44,6 +44,30 @@ try
     var legacy = TickerState.Load(path);
     Assert(!legacy.MoveLeftToRight && legacy.AlwaysOnTop && legacy.Items.Single().Text == "기존 메모",
         "A file without a direction setting should use right-to-left motion and preserve existing data.");
+    Assert(legacy.DeletedItems.Length == 0, "Existing files start with an empty deleted list.");
+
+    var deleted = legacy.DeleteItem(0, now);
+    deleted.Save(path);
+    deleted = TickerState.Load(path);
+    var entry = deleted.DeletedItems.Single();
+    Assert(deleted.Items.Length == 0 && !deleted.ActiveItems(now).Any() && entry.Item == legacy.Items[0],
+        "Deletion should move the item out of the ticker and persist the original.");
+    var restored = deleted.RestoreItem(entry, entry.Item, now.AddDays(29));
+    Assert(restored is not null && restored.Items.Single() == entry.Item && restored.DeletedItems.Length == 0,
+        "Restoring should move the original back exactly once.");
+    var edited = deleted.RestoreItem(entry, entry.Item with { Text = "다시 쓸 메모" }, now);
+    Assert(edited?.Items.Single().Text == "다시 쓸 메모" && edited.DeletedItems.Length == 0,
+        "An edited restore should save the new item and consume the original.");
+    Assert(deleted.RestoreItem(entry, entry.Item, now.AddDays(30)) is null &&
+        restored!.RestoreItem(entry, entry.Item, now) is null,
+        "Expired and already restored entries must not be restored.");
+
+    var many = new TickerState { Items = Enumerable.Range(0, 101).Select(i => new TickerItem(i.ToString())).ToArray() };
+    for (int i = 0; i < 101; i++)
+        many = many.DeleteItem(0, now.AddSeconds(i));
+    Assert(many.DeletedItems.Length == 100 && many.DeletedItems[0].Item.Text == "100" &&
+        many.DeletedItems[^1].Item.Text == "1" && many.PruneDeletedItems(now.AddDays(31)).DeletedItems.Length == 0,
+        "Keep the newest 100 and prune entries at the retention limit.");
     var today = legacy.GetContent(evening);
     Assert(today.DateLabel == "11월 24일 火" && today.Labels.Single() == "기존 메모" &&
         today.NextRefresh == midnight, "The fixed date should be separate and refresh at midnight.");
