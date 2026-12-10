@@ -46,10 +46,7 @@ public partial class EditorWindow : Window
             MonitorPicker.SelectedIndex = 0;
         EdgePicker.SelectedIndex = state.AtBottom ? 1 : 0;
         DirectionPicker.SelectedIndex = state.MoveLeftToRight ? 1 : 0;
-        FontSizePicker.ItemsSource = Enumerable.Range(TickerState.MinFontSize,
-            TickerState.MaxFontSize - TickerState.MinFontSize + 1);
-        FontSizePicker.SelectedItem = state.FontSize;
-        FontSizePicker.SelectionChanged += FontSize_Changed;
+        UpdateFontSizeControls();
         DateCheck.IsChecked = state.ShowCurrentDate;
         InputLanguageCheck.IsChecked = state.ShowInputLanguage;
         TopmostCheck.IsChecked = state.AlwaysOnTop;
@@ -351,13 +348,19 @@ public partial class EditorWindow : Window
         }
     }
 
-    private void FontSize_Changed(object sender, SelectionChangedEventArgs e)
+    private void FontSize_Click(object sender, RoutedEventArgs e)
     {
-        if (FontSizePicker.SelectedItem is not int size || size == state.FontSize)
-            return;
+        int size = state.FontSize + (sender == IncreaseFontSize ? 1 : -1);
+        if (size is >= TickerState.MinFontSize and <= TickerState.MaxFontSize &&
+            Persist(state with { FontSize = size }, $"글꼴 크기를 {size}로 저장했습니다."))
+            UpdateFontSizeControls();
+    }
 
-        if (!Persist(state with { FontSize = size }, "표시 설정을 저장했습니다."))
-            FontSizePicker.SelectedItem = state.FontSize;
+    private void UpdateFontSizeControls()
+    {
+        FontSizeValue.Text = state.FontSize.ToString(CultureInfo.CurrentCulture);
+        DecreaseFontSize.IsEnabled = state.FontSize > TickerState.MinFontSize;
+        IncreaseFontSize.IsEnabled = state.FontSize < TickerState.MaxFontSize;
     }
 
     private void InputLanguage_Changed(object sender, RoutedEventArgs e)

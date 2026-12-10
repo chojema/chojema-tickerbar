@@ -44,6 +44,7 @@ public partial class TickerWindow : Window
     {
         state = updated;
         FontSize = updated.FontSize;
+        InputLanguageBadge.Width = Math.Max(44, updated.FontSize + 16);
         Topmost = updated.AlwaysOnTop;
         InputLanguageBadge.Visibility = updated.ShowInputLanguage ? Visibility.Visible : Visibility.Collapsed;
         if (IsVisible)
@@ -129,7 +130,9 @@ public partial class TickerWindow : Window
 
         void Position(int targetDpi)
         {
-            int barHeight = MinBarHeight + Math.Max(0, state.FontSize - TickerState.DefaultFontSize);
+            int fontSize = state.FontSize;
+            int barHeight = Math.Max(MinBarHeight + Math.Max(0, fontSize - TickerState.DefaultFontSize),
+                (int)Math.Ceiling(fontSize * 1.5));
             int height = (int)Math.Round(barHeight * (targetDpi == 0 ? 1.0 : targetDpi / 96.0));
             int top = state.AtBottom ? area.Bottom - height : area.Top;
             SetWindowPos(handle, IntPtr.Zero, area.Left, top, area.Width, height, NoActivateOrReorder);

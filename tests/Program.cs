@@ -54,9 +54,9 @@ try
         "A file without a direction setting should use right-to-left motion and preserve existing data.");
     Assert(legacy.ShowInputLanguage, "Existing files should continue to show the input language.");
     Assert(legacy.FontSize == 15, "Existing files should use the original font size.");
-    (legacy with { FontSize = 30 }).Save(path);
-    Assert(TickerState.Load(path).FontSize == 30, "The maximum font size should survive a save and reload.");
-    File.WriteAllText(path, """{"FontSize":31}""");
+    (legacy with { FontSize = 60 }).Save(path);
+    Assert(TickerState.Load(path).FontSize == 60, "The maximum font size should survive a save and reload.");
+    File.WriteAllText(path, """{"FontSize":61}""");
     Assert(TickerState.Load(path).FontSize == 15, "An out-of-range font size should use the default.");
 
     Assert(legacy.DeletedItems.Length == 0, "Existing files start with an empty deleted list.");

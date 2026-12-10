@@ -360,11 +360,16 @@
 
                         <Border Style="{StaticResource SettingCard}">
                             <DockPanel>
-                                <ComboBox x:Name="FontSizePicker" DockPanel.Dock="Right" Width="240" Margin="24,0,0,0" VerticalAlignment="Center"
-                                          AutomationProperties.LabeledBy="{Binding ElementName=FontSizeTitle}" />
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="24,0,0,0" VerticalAlignment="Center">
+                                    <Button x:Name="DecreaseFontSize" Content="−" Width="36" Height="36" Padding="0"
+                                            AutomationProperties.Name="글꼴 크기 줄이기" Click="FontSize_Click" />
+                                    <TextBlock x:Name="FontSizeValue" Width="52" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <Button x:Name="IncreaseFontSize" Content="+" Width="36" Height="36" Padding="0"
+                                            AutomationProperties.Name="글꼴 크기 늘리기" Click="FontSize_Click" />
+                                </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock x:Name="FontSizeTitle" Text="글꼴 크기" Style="{StaticResource SettingTitle}" />
-                                    <TextBlock Text="티커에 표시되는 글자 크기입니다. (기본값 15)" Style="{StaticResource Caption}" />
+                                    <TextBlock Text="글꼴 크기" Style="{StaticResource SettingTitle}" />
+                                    <TextBlock Text="12~60에서 조절할 수 있습니다. (기본값 15)" Style="{StaticResource Caption}" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
