@@ -409,6 +409,17 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <Border Style="{StaticResource SettingCard}" Margin="0,12,0,4">
+                            <DockPanel>
+                                <CheckBox x:Name="StartupCheck" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                          Style="{StaticResource ToggleSwitch}" Click="Startup_Click"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=StartupTitle}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="StartupTitle" Text="Windows 로그인 시 자동 실행" Style="{StaticResource SettingTitle}" />
+                                    <TextBlock Text="이 Windows 계정으로 로그인할 때 티커를 실행합니다." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

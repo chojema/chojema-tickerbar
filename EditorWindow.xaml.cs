@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
@@ -19,6 +20,7 @@ public partial class EditorWindow : Window
     private static readonly string[] TimeInputs = [DateTimeFormat, "yyyy-M-d HH:mm", "M-d HH:mm", "M/d HH:mm"];
     private readonly Action<TickerState> save;
     private TickerState state;
+    private StartupRegistration? startupRegistration;
     private DeletedTickerItem? editingDeleted;
 
     internal EditorWindow(TickerState state, Action<TickerState> save)
@@ -60,6 +62,7 @@ public partial class EditorWindow : Window
             toggle.Checked += Setting_Changed;
             toggle.Unchecked += Setting_Changed;
         }
+        ReadStartupSetting();
     }
 
     private void Monitor_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -371,6 +374,44 @@ public partial class EditorWindow : Window
 
         if (!Persist(state with { ShowInputLanguage = showInputLanguage }, "표시 설정을 저장했습니다."))
             InputLanguageCheck.IsChecked = state.ShowInputLanguage;
+    }
+
+    private void ReadStartupSetting()
+    {
+        try
+        {
+            var registration = StartupRegistration.ForCurrentUser();
+            StartupCheck.IsChecked = registration.IsEnabled();
+            startupRegistration = registration;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)
+        {
+            startupRegistration = null;
+            StartupCheck.IsEnabled = false;
+            StartupCheck.ToolTip = error.Message;
+            ToolTipService.SetShowOnDisabled(StartupCheck, true);
+            Report("자동 실행 상태를 확인할 수 없습니다.");
+        }
+    }
+
+    private void Startup_Click(object sender, RoutedEventArgs e)
+    {
+        if (startupRegistration is null)
+            return;
+
+        bool enabled = StartupCheck.IsChecked == true;
+        try
+        {
+            startupRegistration.SetEnabled(enabled);
+            Report(enabled ? "로그인 시 자동 실행을 켰습니다." : "로그인 시 자동 실행을 껐습니다.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)
+        {
+            StartupCheck.IsChecked = !enabled;
+            ReadStartupSetting();
+            MessageBox.Show(this, $"자동 실행 설정을 바꿀 수 없습니다.\n\n{error.Message}", Title,
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void Setting_Changed(object sender, RoutedEventArgs e)

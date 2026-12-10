@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../TickerState.cs" Link="TickerState.cs" />
+    <Compile Include="../StartupRegistration.cs" Link="StartupRegistration.cs" />
   </ItemGroup>
 </Project>

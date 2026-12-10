@@ -25,6 +25,36 @@ var directory = Directory.CreateTempSubdirectory("ChojemaTickerBar-checks-");
 string path = Path.Combine(directory.FullName, "state.json");
 try
 {
+    if (OperatingSystem.IsWindows())
+    {
+        string startupFolder = Path.Combine(directory.FullName, "Startup");
+        string executable = Path.Combine(directory.FullName, "ChojemaTickerBar.exe");
+        File.WriteAllBytes(executable, []);
+        var registration = new StartupRegistration(startupFolder, executable);
+        Assert(!registration.IsEnabled() && !Directory.Exists(startupFolder),
+            "Automatic sign-in launch should be off without creating a startup entry.");
+
+        registration.SetEnabled(true);
+        var reopened = new StartupRegistration(startupFolder, executable);
+        Assert(reopened.IsEnabled(), "An existing app shortcut should show startup launch as enabled.");
+        reopened.SetEnabled(false);
+        Assert(!registration.IsEnabled(), "Disabling startup launch should remove the app shortcut.");
+
+        string otherExecutable = Path.Combine(directory.FullName, "Other.exe");
+        File.WriteAllBytes(otherExecutable, []);
+        var other = new StartupRegistration(startupFolder, otherExecutable);
+        other.SetEnabled(true);
+        try
+        {
+            registration.SetEnabled(false);
+            throw new InvalidOperationException("A shortcut to another app should be rejected.");
+        }
+        catch (IOException)
+        {
+            Assert(other.IsEnabled(), "The shortcut to the other app should remain intact.");
+        }
+    }
+
     state.Save(path);
     var loaded = TickerState.Load(path);
     Assert(loaded.AtBottom && !loaded.AlwaysOnTop && loaded.Items.SequenceEqual(state.Items),
@@ -167,8 +197,7 @@ try
 }
 finally
 {
-    File.Delete(path);
-    directory.Delete();
+    directory.Delete(recursive: true);
 }
 
 static void Assert(bool condition, string message)

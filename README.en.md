@@ -15,7 +15,7 @@ The app interface is in Korean.
 
 The app is unsigned, so Windows may show a warning on first launch. Choose **More info**, then **Run anyway**.
 
-To start the app at sign-in, press `Win + R`, enter `shell:startup`, and put a shortcut to the executable in the folder that opens.
+To start the app at sign-in, turn on **Windows 로그인 시 자동 실행** (Start at Windows sign-in) at the bottom of Display settings. It is off by default.
 
 ## Screenshots
 
