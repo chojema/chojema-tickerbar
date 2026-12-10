@@ -117,12 +117,22 @@ internal sealed record DeletedTickerItem(TickerItem Item, DateTimeOffset Deleted
 
 internal sealed record TickerState
 {
+    public const int MinFontSize = 12;
+    public const int DefaultFontSize = 15;
+    public const int MaxFontSize = 24;
+
     public TickerItem[] Items { get; init; } = [];
     public DeletedTickerItem[] DeletedItems { get; init; } = [];
     public bool AlwaysOnTop { get; init; }
     public bool AtBottom { get; init; }
     public bool MoveLeftToRight { get; init; }
     public bool ShowCurrentDate { get; init; } = true;
+    public bool ShowInputLanguage { get; init; } = true;
+    public int FontSize
+    {
+        get;
+        init => field = value is >= MinFontSize and <= MaxFontSize ? value : DefaultFontSize;
+    } = DefaultFontSize;
     public string? Monitor { get; init; }
 
     public TickerState PruneDeletedItems(DateTimeOffset now)

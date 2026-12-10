@@ -14,34 +14,34 @@
         <Style x:Key="TapeText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#ECF6F4" />
             <Setter Property="FontFamily" Value="Malgun Gothic" />
-            <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
     </Window.Resources>
     <Border BorderBrush="#426A68" BorderThickness="0,0,0,1">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="44" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="40" />
             </Grid.ColumnDefinitions>
-            <Border Background="#1D3740" BorderBrush="#426A68" BorderThickness="0,0,1,0"
+            <Border x:Name="InputLanguageBadge" Width="44" Background="#1D3740"
+                    BorderBrush="#426A68" BorderThickness="0,0,1,0"
                     ToolTip="현재 창의 키보드 입력 상태">
                 <TextBlock x:Name="InputModeBadge" Text="—" Style="{StaticResource TapeText}"
                            Foreground="#AFEFE0" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <Canvas x:Name="Viewport" Grid.Column="1" ClipToBounds="True" Background="Transparent"
                     SizeChanged="Viewport_SizeChanged">
-                <TextBlock x:Name="EmptyMessage" Canvas.Left="18" Canvas.Top="6"
-                           Style="{StaticResource TapeText}" Foreground="#ABC3C1"
-                           Text="티커를 두 번 클릭해 일정이나 메모를 추가하세요." />
                 <StackPanel x:Name="Tape" Orientation="Horizontal">
                     <StackPanel.RenderTransform>
                         <TranslateTransform x:Name="Motion" />
                     </StackPanel.RenderTransform>
                 </StackPanel>
             </Canvas>
+            <TextBlock x:Name="EmptyMessage" Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center"
+                       ClipToBounds="True" IsHitTestVisible="False" Style="{StaticResource TapeText}" Foreground="#ABC3C1"
+                       Text="티커를 두 번 클릭해 일정이나 메모를 추가하세요." />
             <Border x:Name="DateBadge" Grid.Column="2" Visibility="Collapsed"
                     Background="#1D3740" BorderBrush="#426A68" BorderThickness="1,0,0,0" Padding="12,0">
                 <TextBlock x:Name="DateLabel" Style="{StaticResource TapeText}" VerticalAlignment="Center" />

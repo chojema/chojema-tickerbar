@@ -34,8 +34,7 @@ public partial class TickerWindow : Window
         Loaded += (_, _) =>
         {
             RefreshContent();
-            RefreshInputMode();
-            inputTimer.Start();
+            UpdateInputTimer();
         };
         MouseEnter += (_, _) => scroll?.Controller?.Pause();
         MouseLeave += (_, _) => scroll?.Controller?.Resume();
@@ -44,9 +43,12 @@ public partial class TickerWindow : Window
     internal void Apply(TickerState updated)
     {
         state = updated;
+        FontSize = updated.FontSize;
         Topmost = updated.AlwaysOnTop;
+        InputLanguageBadge.Visibility = updated.ShowInputLanguage ? Visibility.Visible : Visibility.Collapsed;
         if (IsVisible)
         {
+            UpdateInputTimer();
             Place();
             RefreshContent();
         }
@@ -66,6 +68,22 @@ public partial class TickerWindow : Window
         inputTimer.Stop();
         StopScroll();
         base.OnClosed(e);
+    }
+
+    private void UpdateInputTimer()
+    {
+        if (state.ShowInputLanguage == inputTimer.IsEnabled)
+            return;
+
+        if (state.ShowInputLanguage)
+        {
+            RefreshInputMode();
+            inputTimer.Start();
+        }
+        else
+        {
+            inputTimer.Stop();
+        }
     }
 
     private void RefreshInputMode()
@@ -159,7 +177,7 @@ public partial class TickerWindow : Window
         var overdue = (Brush)FindResource("OverdueItem");
         TextBlock Copy(Thickness margin, bool useAccent)
         {
-            var block = new TextBlock { Style = style, Margin = margin };
+            var block = new TextBlock { Style = style, FontSize = state.FontSize, Margin = margin };
             for (int index = 0; index < labels.Length; index++)
             {
                 if (index > 0)

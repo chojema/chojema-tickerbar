@@ -36,10 +36,10 @@ To start the app at sign-in, press `Win + R`, enter `shell:startup`, and put a s
 - **Repeat**: Choose daily, weekly, monthly, or yearly. Checking **완료** (Done) on a recurring item moves it to the next occurrence.
 - **Deleted items** are kept for 30 days, up to 100 items. Open **삭제한 항목** (Deleted items) and choose **복원** (Restore) or **수정 후 복원** (Edit and restore).
 - **Warnings**: Items due within 24 hours (1 hour for daily items) are shown in a warning color as **[임박]** (due soon), and missed recurring items as **[지연]** (overdue).
-- **Display settings**: Change the monitor, top or bottom edge, scroll direction, date badge, and always-on-top mode. Changes apply immediately.
+- **Display settings**: Change the monitor, top or bottom edge, scroll direction, font size (12–24, default 15), date and input language badges, and always-on-top mode. Changes apply immediately.
 - **Hide and exit**: Use the tray menu to hide the ticker or exit. The **×** at the right end of the bar also exits.
 
-The left end of the bar shows the input mode of the current window (**한** for Korean, **A** for English), and the right end shows today's date.
+The left end of the bar shows the input mode of the current window (**한** for Korean, **A** for English), and the right end shows today's date. You can hide either label in Display settings.
 
 ## Data location
 

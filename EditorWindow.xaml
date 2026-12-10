@@ -360,12 +360,35 @@
 
                         <Border Style="{StaticResource SettingCard}">
                             <DockPanel>
+                                <ComboBox x:Name="FontSizePicker" DockPanel.Dock="Right" Width="240" Margin="24,0,0,0" VerticalAlignment="Center"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=FontSizeTitle}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="FontSizeTitle" Text="글꼴 크기" Style="{StaticResource SettingTitle}" />
+                                    <TextBlock Text="티커에 표시되는 글자 크기입니다. (기본값 15)" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <DockPanel>
                                 <CheckBox x:Name="DateCheck" DockPanel.Dock="Right" VerticalAlignment="Center"
                                           Style="{StaticResource ToggleSwitch}"
                                           AutomationProperties.LabeledBy="{Binding ElementName=DateTitle}" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock x:Name="DateTitle" Text="날짜와 요일 표시" Style="{StaticResource SettingTitle}" />
                                     <TextBlock Text="띠 오른쪽 끝에 ‘11월 24일 火’ 형식으로 고정합니다." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <DockPanel>
+                                <CheckBox x:Name="InputLanguageCheck" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                          Style="{StaticResource ToggleSwitch}"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=InputLanguageTitle}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="InputLanguageTitle" Text="입력 언어 표시" Style="{StaticResource SettingTitle}" />
+                                    <TextBlock Text="티커 왼쪽에 현재 키보드 입력 상태를 표시합니다." Style="{StaticResource Caption}" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>

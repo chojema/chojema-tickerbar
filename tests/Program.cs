@@ -40,10 +40,25 @@ try
         !File.Exists(path + ".tmp"),
         "Saving a changed setting should replace the previous file.");
 
+    (updated with { ShowInputLanguage = false }).Save(path);
+    var hiddenInputLanguage = TickerState.Load(path);
+    Assert(!hiddenInputLanguage.ShowInputLanguage && !hiddenInputLanguage.ShowCurrentDate &&
+        hiddenInputLanguage.Items.SequenceEqual(state.Items),
+        "Hiding input language should persist without affecting the other settings or items.");
+    (hiddenInputLanguage with { ShowInputLanguage = true }).Save(path);
+    Assert(TickerState.Load(path).ShowInputLanguage, "Turning input language back on should persist.");
+
     File.WriteAllText(path, """{"Items":[{"Text":"기존 메모"}],"AlwaysOnTop":true}""");
     var legacy = TickerState.Load(path);
     Assert(!legacy.MoveLeftToRight && legacy.AlwaysOnTop && legacy.Items.Single().Text == "기존 메모",
         "A file without a direction setting should use right-to-left motion and preserve existing data.");
+    Assert(legacy.ShowInputLanguage, "Existing files should continue to show the input language.");
+    Assert(legacy.FontSize == 15, "Existing files should use the original font size.");
+    (legacy with { FontSize = 24 }).Save(path);
+    Assert(TickerState.Load(path).FontSize == 24, "A changed font size should survive a save and reload.");
+    File.WriteAllText(path, """{"FontSize":99}""");
+    Assert(TickerState.Load(path).FontSize == 15, "An out-of-range font size should use the default.");
+
     Assert(legacy.DeletedItems.Length == 0, "Existing files start with an empty deleted list.");
 
     var deleted = legacy.DeleteItem(0, now);

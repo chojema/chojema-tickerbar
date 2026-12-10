@@ -46,11 +46,18 @@ public partial class EditorWindow : Window
             MonitorPicker.SelectedIndex = 0;
         EdgePicker.SelectedIndex = state.AtBottom ? 1 : 0;
         DirectionPicker.SelectedIndex = state.MoveLeftToRight ? 1 : 0;
+        FontSizePicker.ItemsSource = Enumerable.Range(TickerState.MinFontSize,
+            TickerState.MaxFontSize - TickerState.MinFontSize + 1);
+        FontSizePicker.SelectedItem = state.FontSize;
+        FontSizePicker.SelectionChanged += FontSize_Changed;
         DateCheck.IsChecked = state.ShowCurrentDate;
+        InputLanguageCheck.IsChecked = state.ShowInputLanguage;
         TopmostCheck.IsChecked = state.AlwaysOnTop;
         MonitorPicker.SelectionChanged += Monitor_SelectionChanged;
         EdgePicker.SelectionChanged += Setting_Changed;
         DirectionPicker.SelectionChanged += Setting_Changed;
+        InputLanguageCheck.Checked += InputLanguage_Changed;
+        InputLanguageCheck.Unchecked += InputLanguage_Changed;
         foreach (var toggle in new[] { DateCheck, TopmostCheck })
         {
             toggle.Checked += Setting_Changed;
@@ -342,6 +349,25 @@ public partial class EditorWindow : Window
             ItemsGrid.ScrollIntoView(ItemsGrid.SelectedItem);
             ItemsGrid.Focus();
         }
+    }
+
+    private void FontSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (FontSizePicker.SelectedItem is not int size || size == state.FontSize)
+            return;
+
+        if (!Persist(state with { FontSize = size }, "표시 설정을 저장했습니다."))
+            FontSizePicker.SelectedItem = state.FontSize;
+    }
+
+    private void InputLanguage_Changed(object sender, RoutedEventArgs e)
+    {
+        bool showInputLanguage = InputLanguageCheck.IsChecked == true;
+        if (showInputLanguage == state.ShowInputLanguage)
+            return;
+
+        if (!Persist(state with { ShowInputLanguage = showInputLanguage }, "표시 설정을 저장했습니다."))
+            InputLanguageCheck.IsChecked = state.ShowInputLanguage;
     }
 
     private void Setting_Changed(object sender, RoutedEventArgs e)
