@@ -119,7 +119,7 @@ internal sealed record TickerState
 {
     public const int MinFontSize = 12;
     public const int DefaultFontSize = 15;
-    public const int MaxFontSize = 24;
+    public const int MaxFontSize = 30;
 
     public TickerItem[] Items { get; init; } = [];
     public DeletedTickerItem[] DeletedItems { get; init; } = [];

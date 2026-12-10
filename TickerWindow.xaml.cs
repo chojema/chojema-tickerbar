@@ -14,7 +14,7 @@ namespace ChojemaTickerBar;
 
 public partial class TickerWindow : Window
 {
-    private const int BarHeight = 36;
+    private const int MinBarHeight = 36;
     private const int NoActivateOrReorder = 0x0010 | 0x0004;
     private readonly DispatcherTimer refreshTimer = new();
     private readonly DispatcherTimer inputTimer = new(DispatcherPriority.Background)
@@ -129,7 +129,8 @@ public partial class TickerWindow : Window
 
         void Position(int targetDpi)
         {
-            int height = (int)Math.Round(BarHeight * (targetDpi == 0 ? 1.0 : targetDpi / 96.0));
+            int barHeight = MinBarHeight + Math.Max(0, state.FontSize - TickerState.DefaultFontSize);
+            int height = (int)Math.Round(barHeight * (targetDpi == 0 ? 1.0 : targetDpi / 96.0));
             int top = state.AtBottom ? area.Bottom - height : area.Top;
             SetWindowPos(handle, IntPtr.Zero, area.Left, top, area.Width, height, NoActivateOrReorder);
         }
@@ -158,7 +159,7 @@ public partial class TickerWindow : Window
 
     private void Viewport_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (e.WidthChanged && IsVisible)
+        if (IsVisible)
             RenderTape();
     }
 
@@ -207,7 +208,7 @@ public partial class TickerWindow : Window
         var gap = Math.Max(84, Viewport.ActualWidth / 2 - first.DesiredSize.Width);
         var margin = new Thickness(0, 0, gap, 0);
         var period = first.DesiredSize.Width + gap;
-        Canvas.SetTop(Tape, Math.Max(0, (BarHeight - 1 - first.DesiredSize.Height) / 2));
+        Canvas.SetTop(Tape, Math.Max(0, (Viewport.ActualHeight - first.DesiredSize.Height) / 2));
         first.Margin = margin;
         Tape.Children.Add(first);
         // An odd number of items needs two passes to preserve the alternating colors at the loop boundary.
