@@ -12,6 +12,9 @@ internal enum RepeatInterval { None, Daily, Weekly, Monthly, Yearly }
 
 internal enum TickerUrgency { None, Imminent, Overdue }
 
+// Both stays first so saved files without the setting keep showing everything.
+internal enum TickerContent { Both, ItemsOnly, FeedOnly }
+
 internal sealed record TickerItem(string Text, DateTimeOffset? DueAt = null, bool Pinned = false,
     bool Completed = false, RepeatInterval Repeat = RepeatInterval.None, int? RepeatDay = null,
     DateOnly? DueDate = null)
@@ -134,6 +137,16 @@ internal sealed record TickerState
         init => field = value is >= MinFontSize and <= MaxFontSize ? value : DefaultFontSize;
     } = DefaultFontSize;
     public string? Monitor { get; init; }
+    public string? FeedSource { get; init; }
+    public TickerContent Content
+    {
+        get;
+        init => field = Enum.IsDefined(value) ? value : TickerContent.Both;
+    }
+
+    // Lines from FeedSource: shown on the ticker only, never saved with the local items.
+    [JsonIgnore]
+    public string[] FeedLines { get; init; } = [];
 
     public TickerState PruneDeletedItems(DateTimeOffset now)
     {
@@ -168,7 +181,9 @@ internal sealed record TickerState
         };
     }
 
-    public IEnumerable<TickerItem> ActiveItems(DateTimeOffset now) => Items
+    public IEnumerable<TickerItem> ActiveItems(DateTimeOffset now) =>
+        (Content == TickerContent.FeedOnly ? [] : Items)
+        .Concat((Content == TickerContent.ItemsOnly ? [] : FeedLines).Select(line => new TickerItem(line, Pinned: true)))
         .Where(item => !item.Completed &&
             (item.Deadline is not { } deadline || deadline > now || item.Repeat != RepeatInterval.None))
         .OrderBy(item => item.IsOverdue(now) ? 0 : item.CalendarDate is not null ? 2 : item.Pinned ? 1 : 3)

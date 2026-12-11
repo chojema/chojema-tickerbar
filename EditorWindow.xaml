@@ -411,6 +411,40 @@
                         </Border>
                         <Border Style="{StaticResource SettingCard}" Margin="0,12,0,4">
                             <DockPanel>
+                                <ComboBox x:Name="ContentPicker" DockPanel.Dock="Right" Width="240" Margin="24,0,0,0" VerticalAlignment="Center"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=ContentTitle}">
+                                    <ComboBoxItem Content="일정과 메모, 공유 문구 모두" />
+                                    <ComboBoxItem Content="일정과 메모만" />
+                                    <ComboBoxItem Content="공유 문구만" />
+                                </ComboBox>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="ContentTitle" Text="표시할 내용" Style="{StaticResource SettingTitle}" />
+                                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Text="‘공유 문구만’은 개인 일정과 그 임박·지연 경고를 숨깁니다. 알림 영역 메뉴에서도 바꿀 수 있습니다." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}">
+                            <StackPanel>
+                                <TextBlock x:Name="FeedTitle" Text="공유 문구 파일" Style="{StaticResource SettingTitle}" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                           Text="Dropbox, Google 문서, Google Drive의 공유 링크나 파일 경로를 넣으면 15초마다 읽어 티커에 표시합니다. 다른 기기에서 문구를 고칠 수 있어 화면에 편집 과정이 보이지 않습니다. 비우고 적용하면 사용하지 않습니다." />
+                                <DockPanel Margin="0,10,0,0">
+                                    <Button x:Name="ApplyFeedButton" DockPanel.Dock="Right" Content="적용" MinWidth="72"
+                                            Margin="8,0,0,0" Click="ApplyFeed_Click" />
+                                    <TextBox x:Name="FeedSourceText" VerticalContentAlignment="Center"
+                                             AutomationProperties.LabeledBy="{Binding ElementName=FeedTitle}" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                           Text="1. 샘플 파일을 저장해 문구를 고친 뒤 Dropbox나 Google Drive에 올립니다. Google 문서에 내용을 붙여 넣어도 됩니다.&#10;2. 그 파일이나 문서를 ‘링크가 있는 모든 사용자’ 보기 권한으로 공유하고, 링크를 복사해 위 칸에 붙여 넣은 뒤 ‘적용’을 누릅니다.&#10;3. 한 줄에 문구 하나씩 쓰며, #으로 시작하는 줄과 빈 줄은 표시하지 않습니다.&#10;4. 같은 파일을 고쳐 저장하면 티커에 곧 반영됩니다. 파일 이름을 바꾸거나 지우면 링크가 끊길 수 있습니다." />
+                                <Button Content="샘플 파일 저장…" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                        Click="SaveFeedSample_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingCard}" Margin="0,12,0,4">
+                            <DockPanel>
                                 <CheckBox x:Name="StartupCheck" DockPanel.Dock="Right" VerticalAlignment="Center"
                                           Style="{StaticResource ToggleSwitch}" Click="Startup_Click"
                                           AutomationProperties.LabeledBy="{Binding ElementName=StartupTitle}" />

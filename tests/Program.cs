@@ -193,6 +193,41 @@ try
         Assert(File.ReadAllText(path) == """{"Items":[null]}""", "Loading should preserve the damaged file.");
     }
 
+    Assert(TickerFeed.Parse("﻿첫 공지").Single() == "첫 공지" && TickerFeed.Parse(" 첫 공지 \r\n\r\n# 메모\n둘째 공지").SequenceEqual(["첫 공지", "둘째 공지"]) &&
+        TickerFeed.Parse(TickerFeed.Sample).Length == 2,
+        "Feed lines should be trimmed, and blank and # lines skipped.");
+    Assert(TickerFeed.Address("https://www.dropbox.com/scl/fi/abc/feed.txt?rlkey=k&dl=0")!.Query == "?rlkey=k&dl=1" &&
+        TickerFeed.Address("https://www.dropbox.com/s/abc/feed.txt")!.Query == "?dl=1" &&
+        TickerFeed.Address("https://example.com/a.txt?dl=0")!.Query == "?dl=0" &&
+        TickerFeed.Address("https://notdropbox.com/a.txt?dl=0")!.Query == "?dl=0" &&
+        TickerFeed.Address("https://docs.google.com/document/d/1AbC-d_9/edit?usp=sharing")!.AbsoluteUri ==
+            "https://docs.google.com/document/d/1AbC-d_9/export?format=txt" &&
+        TickerFeed.Address("https://drive.google.com/file/d/1AbC-d_9/view?usp=drive_link")!.AbsoluteUri ==
+            "https://drive.google.com/uc?export=download&id=1AbC-d_9" &&
+        TickerFeed.Address("https://drive.google.com/open?id=1AbC-d_9")!.AbsoluteUri ==
+            "https://drive.google.com/uc?export=download&id=1AbC-d_9" &&
+        TickerFeed.Address("https://docs.google.com/spreadsheets/d/1AbC/edit")!.AbsolutePath == "/spreadsheets/d/1AbC/edit" &&
+        TickerFeed.Address("ftp://example.com/a.txt") is null && TickerFeed.Address("feed.txt") is null,
+        "Dropbox links should ask for the raw file, and only web or file addresses are accepted.");
+    string feedPath = Path.Combine(directory.FullName, "feed.txt");
+    File.WriteAllText(feedPath, "﻿공유 문구\n# 숨김\n");
+    Assert(TickerFeed.Fetch(TickerFeed.Address(feedPath)!).Result.Single() == "공유 문구",
+        "A local feed file with a byte order mark should be read.");
+    var withFeed = (new TickerState { Items = [new("내 메모")], FeedSource = feedPath, ShowCurrentDate = false })
+        with { FeedLines = ["공유 문구"] };
+    Assert(withFeed.GetContent(now).Labels.SequenceEqual(["공유 문구", "내 메모"]),
+        "Feed lines should scroll ahead of plain memos.");
+    Assert((withFeed with { Content = TickerContent.FeedOnly }).GetContent(now).Labels.SequenceEqual(["공유 문구"]) &&
+        (withFeed with { Content = TickerContent.ItemsOnly }).GetContent(now).Labels.SequenceEqual(["내 메모"]) &&
+        (withFeed with { Content = (TickerContent)9 }).Content == TickerContent.Both,
+        "The content setting should pick local items, feed lines, or both.");
+    (withFeed with { Content = TickerContent.FeedOnly }).Save(path);
+    Assert(TickerState.Load(path).Content == TickerContent.FeedOnly, "The content setting should be saved.");
+    withFeed.Save(path);
+    var reloaded = TickerState.Load(path);
+    Assert(reloaded.FeedSource == feedPath && reloaded.FeedLines.Length == 0 && reloaded.Items.Length == 1,
+        "Only the feed address is saved, never its lines.");
+
     Console.WriteLine("Ticker state checks passed.");
 }
 finally

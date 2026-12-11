@@ -19,15 +19,21 @@ public partial class EditorWindow : Window
     private static readonly string[] DayInputs = [DayFormat, "yyyy-M-d", "M-d", "M/d"];
     private static readonly string[] TimeInputs = [DateTimeFormat, "yyyy-M-d HH:mm", "M-d HH:mm", "M/d HH:mm"];
     private readonly Action<TickerState> save;
+    private readonly Func<System.Threading.Tasks.Task<string>> refreshFeed;
     private TickerState state;
     private StartupRegistration? startupRegistration;
     private DeletedTickerItem? editingDeleted;
 
-    internal EditorWindow(TickerState state, Action<TickerState> save)
+    internal EditorWindow(TickerState state, Action<TickerState> save,
+        Func<System.Threading.Tasks.Task<string>> refreshFeed)
     {
         this.state = state;
         this.save = save;
+        this.refreshFeed = refreshFeed;
         InitializeComponent();
+        FeedSourceText.Text = state.FeedSource ?? "";
+        ContentPicker.SelectedIndex = (int)state.Content;
+        ContentPicker.SelectionChanged += Content_SelectionChanged;
 
         DueText.TextChanged += (_, _) =>
         {
@@ -410,6 +416,76 @@ public partial class EditorWindow : Window
             StartupCheck.IsChecked = !enabled;
             ReadStartupSetting();
             MessageBox.Show(this, $"자동 실행 설정을 바꿀 수 없습니다.\n\n{error.Message}", Title,
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void Content_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var content = (TickerContent)ContentPicker.SelectedIndex;
+        if (content == state.Content)
+            return;
+
+        string notice = content == TickerContent.FeedOnly && state.FeedSource is null
+            ? "표시할 내용을 저장했습니다. 공유 문구 주소를 적용해야 티커에 문구가 나타납니다."
+            : "표시할 내용을 저장했습니다.";
+        if (!Persist(state with { Content = content }, notice))
+            Sync(state);
+    }
+
+    // Keeps this window's copy current when the tray menu changes a setting.
+    internal void Sync(TickerState updated)
+    {
+        state = updated;
+        ContentPicker.SelectionChanged -= Content_SelectionChanged;
+        ContentPicker.SelectedIndex = (int)updated.Content;
+        ContentPicker.SelectionChanged += Content_SelectionChanged;
+    }
+
+    private async void ApplyFeed_Click(object sender, RoutedEventArgs e)
+    {
+        string? source = FeedSourceText.Text.Trim() is { Length: > 0 } text ? text : null;
+        if (source is not null && TickerFeed.Address(source) is null)
+        {
+            Report("주소는 https:// 링크나 C:\\… 같은 파일 경로로 입력하세요.");
+            FeedSourceText.Focus();
+            return;
+        }
+
+        if (source != state.FeedSource && !Persist(state with { FeedSource = source }, "공유 문구 주소를 저장했습니다."))
+            return;
+
+        ApplyFeedButton.IsEnabled = false;
+        Report("공유 문구를 불러오는 중입니다.");
+        try
+        {
+            Report(await refreshFeed());
+        }
+        finally
+        {
+            ApplyFeedButton.IsEnabled = true;
+        }
+    }
+
+    private void SaveFeedSample_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = "공유문구.txt",
+            DefaultExt = ".txt",
+            Filter = "텍스트 파일 (*.txt)|*.txt"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            File.WriteAllText(dialog.FileName, TickerFeed.Sample, new System.Text.UTF8Encoding(true));
+            Report($"샘플 파일을 저장했습니다. ({dialog.FileName})");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"샘플 파일을 저장할 수 없습니다.\n\n{error.Message}", Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

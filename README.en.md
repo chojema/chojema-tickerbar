@@ -2,7 +2,7 @@
 
 <img src="docs/images/app-icon.png" alt="Chojema TickerBar app icon" width="80">
 
-A Windows app that scrolls your key appointments and notes along the edge of the screen. All data stays on your PC and is never sent anywhere.
+A Windows app that scrolls your key appointments and notes along the edge of the screen. All data stays on your PC and is never sent anywhere. The app only downloads a shared message file if you set one.
 
 [한국어](README.md) | English
 
@@ -37,6 +37,8 @@ To start the app at sign-in, turn on **Windows 로그인 시 자동 실행** (St
 - **Deleted items** are kept for 30 days, up to 100 items. Open **삭제한 항목** (Deleted items) and choose **복원** (Restore) or **수정 후 복원** (Edit and restore).
 - **Warnings**: Items due within 24 hours (1 hour for daily items) are shown in a warning color as **[임박]** (due soon), and missed recurring items as **[지연]** (overdue).
 - **Display settings**: Change the monitor, top or bottom edge, scroll direction, font size (12–60, default 15), date and input language badges, and always-on-top mode. Changes apply immediately. Use the **−** and **+** buttons to change the font size one step at a time. The ticker grows taller at larger font sizes.
+- **Shared message file**: Paste a Dropbox, Google Docs, or Google Drive share link, or a file path, into **공유 문구 파일** (Shared message file) in Display settings and choose **적용** (Apply). The app reads that text file every 15 seconds and shows one message per line. This lets you change the messages from a phone or another PC without showing the editor on a shared screen. Blank lines and lines starting with `#` are skipped. **샘플 파일 저장…** (Save sample file) saves an example. Share it so that anyone with the link can view it. Anyone with the link can open the file, so keep personal information out of it.
+- **Content**: Choose **표시할 내용** (Content) to show your own items and shared messages together (default), only your items, or only shared messages. You can also switch it from the tray menu without opening the editor, so your item list never appears on a shared screen. Showing only shared messages also hides the due-soon and overdue warnings for your items.
 - **Hide and exit**: Use the tray menu to hide the ticker or exit. The **×** at the right end of the bar also exits.
 
 The left end of the bar shows the input mode of the current window (**한** for Korean, **A** for English), and the right end shows today's date. You can hide either label in Display settings.
