@@ -44,7 +44,8 @@ internal static class TickerFeed
     {
         if (!Uri.TryCreate(source.Trim(), UriKind.Absolute, out var uri))
             return null;
-        if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp && !uri.IsFile)
+        // Plain http would let anyone on the network rewrite what the ticker shows.
+        if (uri.Scheme != Uri.UriSchemeHttps && !uri.IsFile)
             return null;
 
         string host = uri.Host.ToLowerInvariant();
@@ -72,10 +73,14 @@ internal static class TickerFeed
         {
             using var file = new FileStream(address.LocalPath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
-            if (file.Length > MaxBytes)
+            // Bound the read itself: the file may grow after any length check.
+            var buffer = new byte[MaxBytes + 1];
+            int total = 0, read;
+            while (total < buffer.Length && (read = await file.ReadAsync(buffer.AsMemory(total))) > 0)
+                total += read;
+            if (total > MaxBytes)
                 throw new IOException("문구 파일이 64KB보다 큽니다.");
-            using var reader = new StreamReader(file, Encoding.UTF8);
-            return Parse(await reader.ReadToEndAsync());
+            return Parse(Encoding.UTF8.GetString(buffer, 0, total));
         }
 
         using var response = await Http.GetAsync(address);

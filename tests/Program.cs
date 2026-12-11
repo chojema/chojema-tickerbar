@@ -207,12 +207,22 @@ try
         TickerFeed.Address("https://drive.google.com/open?id=1AbC-d_9")!.AbsoluteUri ==
             "https://drive.google.com/uc?export=download&id=1AbC-d_9" &&
         TickerFeed.Address("https://docs.google.com/spreadsheets/d/1AbC/edit")!.AbsolutePath == "/spreadsheets/d/1AbC/edit" &&
-        TickerFeed.Address("ftp://example.com/a.txt") is null && TickerFeed.Address("feed.txt") is null,
+        TickerFeed.Address("ftp://example.com/a.txt") is null && TickerFeed.Address("http://example.com/a.txt") is null && TickerFeed.Address("feed.txt") is null,
         "Dropbox links should ask for the raw file, and only web or file addresses are accepted.");
     string feedPath = Path.Combine(directory.FullName, "feed.txt");
     File.WriteAllText(feedPath, "﻿공유 문구\n# 숨김\n");
     Assert(TickerFeed.Fetch(TickerFeed.Address(feedPath)!).Result.Single() == "공유 문구",
         "A local feed file with a byte order mark should be read.");
+    File.WriteAllText(feedPath, new string('a', TickerFeed.MaxBytes));
+    Assert(TickerFeed.Fetch(TickerFeed.Address(feedPath)!).Result.Single().Length == TickerFeed.MaxBytes,
+        "A feed file of exactly 64KB should be read.");
+    File.WriteAllText(feedPath, new string('a', TickerFeed.MaxBytes + 1));
+    try
+    {
+        TickerFeed.Fetch(TickerFeed.Address(feedPath)!).Wait();
+        throw new InvalidOperationException("A feed file over 64KB should be rejected.");
+    }
+    catch (AggregateException error) when (error.InnerException is IOException) { }
     var withFeed = (new TickerState { Items = [new("내 메모")], FeedSource = feedPath, ShowCurrentDate = false })
         with { FeedLines = ["공유 문구"] };
     Assert(withFeed.GetContent(now).Labels.SequenceEqual(["공유 문구", "내 메모"]),
