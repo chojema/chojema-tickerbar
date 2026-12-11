@@ -52,7 +52,8 @@ internal static class TickerFeed
         if (host == "dropbox.com" || host.EndsWith(".dropbox.com"))
         {
             var query = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
-                .Where(part => !part.StartsWith("dl=", StringComparison.OrdinalIgnoreCase))
+                .Where(part => !part.StartsWith("dl=", StringComparison.OrdinalIgnoreCase) &&
+                    !part.StartsWith("raw=", StringComparison.OrdinalIgnoreCase))
                 .Append("dl=1");
             return new UriBuilder(uri) { Query = string.Join('&', query) }.Uri;
         }

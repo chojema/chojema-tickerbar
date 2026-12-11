@@ -198,6 +198,7 @@ try
         "Feed lines should be trimmed, and blank and # lines skipped.");
     Assert(TickerFeed.Address("https://www.dropbox.com/scl/fi/abc/feed.txt?rlkey=k&dl=0")!.Query == "?rlkey=k&dl=1" &&
         TickerFeed.Address("https://www.dropbox.com/s/abc/feed.txt")!.Query == "?dl=1" &&
+        TickerFeed.Address("https://www.dropbox.com/scl/fi/abc/feed.txt?rlkey=k&raw=1")!.Query == "?rlkey=k&dl=1" &&
         TickerFeed.Address("https://example.com/a.txt?dl=0")!.Query == "?dl=0" &&
         TickerFeed.Address("https://notdropbox.com/a.txt?dl=0")!.Query == "?dl=0" &&
         TickerFeed.Address("https://docs.google.com/document/d/1AbC-d_9/edit?usp=sharing")!.AbsoluteUri ==
