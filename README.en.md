@@ -19,15 +19,15 @@ To start the app at sign-in, turn on **Start at Windows sign-in** at the bottom 
 
 ## Screenshots
 
-![The ticker showing appointments and notes along the edge of the screen](docs/images/ticker.png)
+![The ticker showing appointments and notes along the edge of the screen](docs/images/en/ticker.png)
 
 ### Appointments and notes
 
-![The appointment and note list with date and repeat controls in the editor](docs/images/schedule-editor.png)
+![The appointment and note list with date and repeat controls in the editor](docs/images/en/schedule-editor.png)
 
 ### Deleted items
 
-![The deleted items list with Restore and Edit and restore buttons](docs/images/deleted-items.png)
+![The deleted items list with Restore and Edit and restore buttons](docs/images/en/deleted-items.png)
 
 ## Usage
 
