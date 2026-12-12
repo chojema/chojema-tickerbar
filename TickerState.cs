@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using static ChojemaTickerBar.UiText;
 
 namespace ChojemaTickerBar;
 
@@ -32,7 +33,9 @@ internal sealed record TickerItem(string Text, DateTimeOffset? DueAt = null, boo
         if (day is not { } date)
             return "";
 
-        string label = FormattableString.Invariant($"{date.Month}/{date.Day}({WeekdayHanja(date.DayOfWeek)})");
+        string label = English
+            ? date.ToString("M'/'d '('ddd')'", CultureInfo.InvariantCulture)
+            : FormattableString.Invariant($"{date.Month}/{date.Day}({WeekdayHanja(date.DayOfWeek)})");
         return localTime is { } value ? label + " " + value.ToString("HH:mm", CultureInfo.InvariantCulture) : label;
     }
 
@@ -57,20 +60,23 @@ internal sealed record TickerItem(string Text, DateTimeOffset? DueAt = null, boo
     }
 
     [JsonIgnore]
-    public string Status => Completed ? "완료" : UrgencyAt(DateTimeOffset.Now) switch
+    public TickerUrgency Urgency => UrgencyAt(DateTimeOffset.Now);
+
+    [JsonIgnore]
+    public string Status => Completed ? T("완료", "Done") : Urgency switch
     {
-        TickerUrgency.Overdue => "지연",
-        TickerUrgency.Imminent => "임박",
-        _ => Pinned ? "고정" : ""
+        TickerUrgency.Overdue => T("지연", "Overdue"),
+        TickerUrgency.Imminent => T("임박", "Due soon"),
+        _ => Pinned ? T("고정", "Pinned") : ""
     };
 
     [JsonIgnore]
     public string RepeatLabel => Repeat switch
     {
-        RepeatInterval.Daily => "매일",
-        RepeatInterval.Weekly => "매주",
-        RepeatInterval.Monthly => "매월",
-        RepeatInterval.Yearly => "매년",
+        RepeatInterval.Daily => T("매일", "Daily"),
+        RepeatInterval.Weekly => T("매주", "Weekly"),
+        RepeatInterval.Monthly => T("매월", "Monthly"),
+        RepeatInterval.Yearly => T("매년", "Yearly"),
         _ => ""
     };
 
@@ -141,6 +147,11 @@ internal sealed record TickerState
     } = DefaultFontSize;
     public string? Monitor { get; init; }
     public string? FeedSource { get; init; }
+    public UiLanguage Language
+    {
+        get;
+        init => field = Enum.IsDefined(value) ? value : UiLanguage.System;
+    }
     public TickerContent Content
     {
         get;
@@ -226,8 +237,8 @@ internal sealed record TickerState
             string label = schedule.Length == 0 ? item.Text : $"{schedule}  {item.Text}";
             return urgency[index] switch
             {
-                TickerUrgency.Overdue => $"[지연] {label}",
-                TickerUrgency.Imminent => $"[임박] {label}",
+                TickerUrgency.Overdue => T($"[지연] {label}", $"[Overdue] {label}"),
+                TickerUrgency.Imminent => T($"[임박] {label}", $"[Due soon] {label}"),
                 _ => label
             };
         });
@@ -240,8 +251,9 @@ internal sealed record TickerState
         if (ShowCurrentDate)
         {
             var localTime = now.LocalDateTime;
-            var date = localTime.ToString("M월 d일", CultureInfo.GetCultureInfo("ko-KR"));
-            dateLabel = $"{date} {TickerItem.WeekdayHanja(localTime.DayOfWeek)}";
+            dateLabel = English
+                ? localTime.ToString("ddd, MMM d", CultureInfo.InvariantCulture)
+                : FormattableString.Invariant($"{localTime.Month}월 {localTime.Day}일 {TickerItem.WeekdayHanja(localTime.DayOfWeek)}");
             var midnight = new DateTimeOffset(localTime.Date.AddDays(1));
             if (nextRefresh is null || midnight < nextRefresh.Value)
                 nextRefresh = midnight;
@@ -258,7 +270,7 @@ internal sealed record TickerState
             state.DeletedItems is null || state.DeletedItems.Any(entry =>
                 entry is null || entry.DeletedAt == default || IsInvalidItem(entry.Item)))
         {
-            throw new JsonException("일정과 메모 파일의 형식이 올바르지 않습니다.");
+            throw new JsonException(T("일정과 메모 파일의 형식이 올바르지 않습니다.", "The data file is not in the expected format."));
         }
 
         return state;

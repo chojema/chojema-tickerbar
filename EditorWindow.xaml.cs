@@ -9,7 +9,9 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Markup;
 using Forms = System.Windows.Forms;
+using static ChojemaTickerBar.UiText;
 
 namespace ChojemaTickerBar;
 
@@ -35,6 +37,9 @@ public partial class EditorWindow : Window
         this.save = save;
         this.refreshFeed = refreshFeed;
         InitializeComponent();
+        Language = XmlLanguage.GetLanguage(English ? "en-US" : "ko-KR");
+        LanguagePicker.SelectedIndex = (int)state.Language;
+        LanguagePicker.SelectionChanged += Language_SelectionChanged;
         FeedSourceText.Text = state.FeedSource ?? "";
         ContentPicker.SelectedIndex = (int)state.Content;
         ContentPicker.SelectionChanged += Content_SelectionChanged;
@@ -45,11 +50,11 @@ public partial class EditorWindow : Window
             DatePreview.Text = TickerItem.FormatSchedule(schedule?.Time, schedule?.Day);
         };
         ShowItems(-1);
-        var monitors = new List<MonitorOption> { new("기본 모니터 따라가기", null) };
+        var monitors = new List<MonitorOption> { new(T("기본 모니터 따라가기", "Follow the main display"), null) };
         foreach (var screen in Forms.Screen.AllScreens)
         {
             string name = screen.DeviceName[4..];
-            monitors.Add(new(screen.Primary ? $"{name} (주 모니터)" : name, screen.DeviceName));
+            monitors.Add(new(screen.Primary ? T($"{name} (주 모니터)", $"{name} (main display)") : name, screen.DeviceName));
         }
 
         MonitorPicker.ItemsSource = monitors;
@@ -80,7 +85,7 @@ public partial class EditorWindow : Window
         if (MonitorPicker.SelectedItem is not MonitorOption selected || selected.DeviceName == state.Monitor)
             return;
 
-        if (Persist(state with { Monitor = selected.DeviceName }, $"티커 표시 모니터를 저장했습니다. ({selected.Label})"))
+        if (Persist(state with { Monitor = selected.DeviceName }, T($"티커 표시 모니터를 저장했습니다. ({selected.Label})", $"Display saved. ({selected.Label})")))
             return;
 
         MonitorPicker.SelectionChanged -= Monitor_SelectionChanged;
@@ -141,8 +146,8 @@ public partial class EditorWindow : Window
         PinnedCheck.IsChecked = item?.Pinned ?? false;
         RepeatPicker.SelectedIndex = (int)(item?.Repeat ?? RepeatInterval.None);
         CompletedCheck.IsChecked = item?.Completed ?? false;
-        SaveItemButton.Content = editingDeleted is not null ? "복원" : item is null ? "항목 추가" : "항목 저장";
-        EditorTitle.Text = editingDeleted is not null ? "수정 후 복원" : item is null ? "새 항목" : "항목 편집";
+        SaveItemButton.Content = editingDeleted is not null ? T("복원", "Restore") : item is null ? T("항목 추가", "Add item") : T("항목 저장", "Save item");
+        EditorTitle.Text = editingDeleted is not null ? T("수정 후 복원", "Edit and restore") : item is null ? T("새 항목", "New item") : T("항목 편집", "Edit item");
         DeleteButton.IsEnabled = ItemsGrid.SelectedIndex >= 0;
         DeleteButton.Visibility = editingDeleted is null ? Visibility.Visible : Visibility.Collapsed;
         CancelRestoreButton.Visibility = editingDeleted is null ? Visibility.Collapsed : Visibility.Visible;
@@ -250,14 +255,14 @@ public partial class EditorWindow : Window
         string text = ItemText.Text.Trim();
         if (text.Length == 0)
         {
-            Report("내용을 입력하세요.");
+            Report(T("내용을 입력하세요.", "Enter some text."));
             ItemText.Focus();
             return;
         }
 
         if (ReadSchedule() is not { } schedule)
         {
-            Report("12-1 또는 2026-12-01처럼 입력하세요. 필요하면 뒤에 HH:mm을 붙입니다.");
+            Report(T("12-1 또는 2026-12-01처럼 입력하세요. 필요하면 뒤에 HH:mm을 붙입니다.", "Enter a date like 12-1 or 2026-12-01, followed by HH:mm if needed."));
             DueText.Focus();
             return;
         }
@@ -267,7 +272,7 @@ public partial class EditorWindow : Window
         var repeat = (RepeatInterval)RepeatPicker.SelectedIndex;
         if (repeat != RepeatInterval.None && !hasDate)
         {
-            Report("반복할 일정의 일자를 입력하세요.");
+            Report(T("반복할 일정의 일자를 입력하세요.", "Enter a date for the repeating item."));
             DueText.Focus();
             return;
         }
@@ -284,7 +289,7 @@ public partial class EditorWindow : Window
         }
         catch (ArgumentOutOfRangeException)
         {
-            Report("다음 반복 시각이 지원하는 날짜 범위를 벗어납니다.");
+            Report(T("다음 반복 시각이 지원하는 날짜 범위를 벗어납니다.", "The next occurrence is outside the supported date range."));
             return;
         }
         if (editingDeleted is { } entry)
@@ -303,7 +308,7 @@ public partial class EditorWindow : Window
             items.Add(item);
         }
 
-        string confirmation = advancing ? "완료 처리하고 다음 회차를 저장했습니다." : "항목을 저장했습니다.";
+        string confirmation = advancing ? T("완료 처리하고 다음 회차를 저장했습니다.", "Marked as done and moved to the next occurrence.") : T("항목을 저장했습니다.", "Item saved.");
         if (Persist(state with { Items = items.ToArray() }, confirmation))
             ShowItems(index);
     }
@@ -311,11 +316,11 @@ public partial class EditorWindow : Window
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         int row = ItemsGrid.SelectedIndex;
-        if (row < 0 || MessageBox.Show(this, "선택한 항목을 ‘삭제한 항목’으로 옮기시겠습니까?", Title,
+        if (row < 0 || MessageBox.Show(this, T("선택한 항목을 ‘삭제한 항목’으로 옮기시겠습니까?", "Move the selected item to Deleted items?"), Title,
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
-        if (Persist(state.DeleteItem(SelectedItemIndex, DateTimeOffset.UtcNow), "‘삭제한 항목’으로 옮겼습니다."))
+        if (Persist(state.DeleteItem(SelectedItemIndex, DateTimeOffset.UtcNow), T("‘삭제한 항목’으로 옮겼습니다.", "Moved to Deleted items.")))
         {
             ShowItems(-1);
             ItemsGrid.SelectedIndex = Math.Min(row, state.Items.Length - 1);
@@ -371,11 +376,11 @@ public partial class EditorWindow : Window
         if (updated is null)
         {
             ShowDeletedItems();
-            Report("보관 기간이 지나거나 목록에서 정리된 항목입니다.");
+            Report(T("보관 기간이 지나거나 목록에서 정리된 항목입니다.", "This item has expired or was removed from the list."));
             return;
         }
 
-        if (Persist(updated, "항목을 복원했습니다."))
+        if (Persist(updated, T("항목을 복원했습니다.", "Item restored.")))
         {
             editingDeleted = null;
             EditorTabs.SelectedItem = ItemsTab;
@@ -388,7 +393,7 @@ public partial class EditorWindow : Window
     {
         int size = state.FontSize + (sender == IncreaseFontSize ? 1 : -1);
         if (size is >= TickerState.MinFontSize and <= TickerState.MaxFontSize &&
-            Persist(state with { FontSize = size }, $"글꼴 크기를 {size}로 저장했습니다."))
+            Persist(state with { FontSize = size }, T($"글꼴 크기를 {size}로 저장했습니다.", $"Font size saved as {size}.")))
             UpdateFontSizeControls();
     }
 
@@ -405,7 +410,7 @@ public partial class EditorWindow : Window
         if (showInputLanguage == state.ShowInputLanguage)
             return;
 
-        if (!Persist(state with { ShowInputLanguage = showInputLanguage }, "표시 설정을 저장했습니다."))
+        if (!Persist(state with { ShowInputLanguage = showInputLanguage }, T("표시 설정을 저장했습니다.", "Display settings saved.")))
             InputLanguageCheck.IsChecked = state.ShowInputLanguage;
     }
 
@@ -423,7 +428,7 @@ public partial class EditorWindow : Window
             StartupCheck.IsEnabled = false;
             StartupCheck.ToolTip = error.Message;
             ToolTipService.SetShowOnDisabled(StartupCheck, true);
-            Report("자동 실행 상태를 확인할 수 없습니다.");
+            Report(T("자동 실행 상태를 확인할 수 없습니다.", "Cannot check the startup setting."));
         }
     }
 
@@ -436,15 +441,23 @@ public partial class EditorWindow : Window
         try
         {
             startupRegistration.SetEnabled(enabled);
-            Report(enabled ? "로그인 시 자동 실행을 켰습니다." : "로그인 시 자동 실행을 껐습니다.");
+            Report(enabled ? T("로그인 시 자동 실행을 켰습니다.", "Start at sign-in is on.") : T("로그인 시 자동 실행을 껐습니다.", "Start at sign-in is off."));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)
         {
             StartupCheck.IsChecked = !enabled;
             ReadStartupSetting();
-            MessageBox.Show(this, $"자동 실행 설정을 바꿀 수 없습니다.\n\n{error.Message}", Title,
+            MessageBox.Show(this, T($"자동 실행 설정을 바꿀 수 없습니다.\n\n{error.Message}", $"Cannot change the startup setting.\n\n{error.Message}"), Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private void Language_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var language = (UiLanguage)LanguagePicker.SelectedIndex;
+        if (language != state.Language && !Persist(state with { Language = language },
+            RestartNotice(language)))
+            LanguagePicker.SelectedIndex = (int)state.Language;
     }
 
     private void Content_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -454,8 +467,8 @@ public partial class EditorWindow : Window
             return;
 
         string notice = content == TickerContent.FeedOnly && state.FeedSource is null
-            ? "표시할 내용을 저장했습니다. 공유 문구 주소를 적용해야 티커에 문구가 나타납니다."
-            : "표시할 내용을 저장했습니다.";
+            ? T("표시할 내용을 저장했습니다. 공유 문구 주소를 적용해야 티커에 문구가 나타납니다.", "Content setting saved. Apply a shared message address to see messages on the ticker.")
+            : T("표시할 내용을 저장했습니다.", "Content setting saved.");
         if (!Persist(state with { Content = content }, notice))
             Sync(state);
     }
@@ -464,6 +477,7 @@ public partial class EditorWindow : Window
     internal void Sync(TickerState updated)
     {
         state = updated;
+        LanguagePicker.SelectedIndex = (int)updated.Language;
         ContentPicker.SelectionChanged -= Content_SelectionChanged;
         ContentPicker.SelectedIndex = (int)updated.Content;
         ContentPicker.SelectionChanged += Content_SelectionChanged;
@@ -474,16 +488,16 @@ public partial class EditorWindow : Window
         string? source = FeedSourceText.Text.Trim() is { Length: > 0 } text ? text : null;
         if (source is not null && TickerFeed.Address(source) is null)
         {
-            Report("주소는 https:// 링크나 C:\\… 같은 파일 경로로 입력하세요.");
+            Report(T("주소는 https:// 링크나 C:\\… 같은 파일 경로로 입력하세요.", "Enter an https:// link or a file path such as C:\\…"));
             FeedSourceText.Focus();
             return;
         }
 
-        if (source != state.FeedSource && !Persist(state with { FeedSource = source }, "공유 문구 주소를 저장했습니다."))
+        if (source != state.FeedSource && !Persist(state with { FeedSource = source }, T("공유 문구 주소를 저장했습니다.", "Shared message address saved.")))
             return;
 
         ApplyFeedButton.IsEnabled = false;
-        Report("공유 문구를 불러오는 중입니다.");
+        Report(T("공유 문구를 불러오는 중입니다.", "Loading shared messages…"));
         try
         {
             Report(await refreshFeed());
@@ -498,9 +512,9 @@ public partial class EditorWindow : Window
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = "공유문구.txt",
+            FileName = T("공유문구.txt", "shared-messages.txt"),
             DefaultExt = ".txt",
-            Filter = "텍스트 파일 (*.txt)|*.txt"
+            Filter = T("텍스트 파일 (*.txt)|*.txt", "Text files (*.txt)|*.txt")
         };
         if (dialog.ShowDialog(this) != true)
             return;
@@ -508,11 +522,11 @@ public partial class EditorWindow : Window
         try
         {
             File.WriteAllText(dialog.FileName, TickerFeed.Sample, new System.Text.UTF8Encoding(true));
-            Report($"샘플 파일을 저장했습니다. ({dialog.FileName})");
+            Report(T($"샘플 파일을 저장했습니다. ({dialog.FileName})", $"Sample file saved. ({dialog.FileName})"));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"샘플 파일을 저장할 수 없습니다.\n\n{error.Message}", Title,
+            MessageBox.Show(this, T($"샘플 파일을 저장할 수 없습니다.\n\n{error.Message}", $"Cannot save the sample file.\n\n{error.Message}"), Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -525,7 +539,7 @@ public partial class EditorWindow : Window
             AtBottom = EdgePicker.SelectedIndex == 1,
             MoveLeftToRight = DirectionPicker.SelectedIndex == 1,
             ShowCurrentDate = DateCheck.IsChecked == true
-        }, "표시 설정을 저장했습니다.");
+        }, T("표시 설정을 저장했습니다.", "Display settings saved."));
     }
 
     private bool Persist(TickerState updated, string success)
@@ -540,7 +554,7 @@ public partial class EditorWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"저장할 수 없습니다.\n\n{error.Message}", Title,
+            MessageBox.Show(this, T($"저장할 수 없습니다.\n\n{error.Message}", $"Cannot save.\n\n{error.Message}"), Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }

@@ -6,7 +6,7 @@ A Windows app that scrolls your key appointments and notes along the edge of the
 
 [한국어](README.md) | English
 
-The app interface is in Korean.
+The app follows your Windows display language: Korean on Korean Windows, English otherwise.
 
 ## Install
 
@@ -15,7 +15,7 @@ The app interface is in Korean.
 
 The app is unsigned, so Windows may show a warning on first launch. Choose **More info**, then **Run anyway**.
 
-To start the app at sign-in, turn on **Windows 로그인 시 자동 실행** (Start at Windows sign-in) at the bottom of Display settings. It is off by default.
+To start the app at sign-in, turn on **Start at Windows sign-in** at the bottom of Display settings. It is off by default.
 
 ## Screenshots
 
@@ -33,13 +33,14 @@ To start the app at sign-in, turn on **Windows 로그인 시 자동 실행** (St
 
 - **Manage items**: Double-click the ticker or the tray icon.
 - **Dates**: Type `12-1`, `2026-12-01`, or `12-1 14:30`, or pick with the calendar and clock buttons. Leave the date empty to make a note.
-- **Repeat**: Choose daily, weekly, monthly, or yearly. Checking **완료** (Done) on a recurring item moves it to the next occurrence.
-- **Sorting the list**: Completed items always stay at the bottom. Click the **내용** (Text), **일정** (Schedule), or **상태** (Status) header to switch between ascending, descending, and the order you entered them. The ticker order does not change.
-- **Deleted items** are kept for 30 days, up to 100 items. Open **삭제한 항목** (Deleted items) and choose **복원** (Restore) or **수정 후 복원** (Edit and restore).
-- **Warnings**: Items due within 24 hours (1 hour for daily items) are shown in a warning color as **[임박]** (due soon), and missed recurring items as **[지연]** (overdue).
+- **Repeat**: Choose daily, weekly, monthly, or yearly. Checking **Done** on a recurring item moves it to the next occurrence.
+- **Sorting the list**: Completed items always stay at the bottom. Click the **Text**, **Schedule**, or **Status** header to switch between ascending, descending, and the order you entered them. The ticker order does not change.
+- **Deleted items** are kept for 30 days, up to 100 items. Open **Deleted items** and choose **Restore** or **Edit and restore**.
+- **Warnings**: Items due within 24 hours (1 hour for daily items) are shown in a warning color as **[Due soon]**, and missed recurring items as **[Overdue]**.
 - **Display settings**: Change the monitor, top or bottom edge, scroll direction, font size (12–60, default 15), date and input language badges, and always-on-top mode. Changes apply immediately. Use the **−** and **+** buttons to change the font size one step at a time. The ticker grows taller at larger font sizes.
-- **Shared message file**: Paste a Dropbox, Google Docs, or Google Drive share link, or a file path, into **공유 문구 파일** (Shared message file) in Display settings and choose **적용** (Apply). The app reads that text file every 15 seconds and shows one message per line. This lets you change the messages from a phone or another PC without showing the editor on a shared screen. Blank lines and lines starting with `#` are skipped. **샘플 파일 저장…** (Save sample file) saves an example. Share it so that anyone with the link can view it. Anyone with the link can open the file, so keep personal information out of it.
-- **Content**: Choose **표시할 내용** (Content) to show your own items and shared messages together (default), only your items, or only shared messages. You can also switch it from the tray menu without opening the editor, so your item list never appears on a shared screen. Showing only shared messages also hides the due-soon and overdue warnings for your items.
+- **Language**: Right-click the tray icon and choose Korean or English under **언어(Language)**. The same setting is at the top of Display settings. The change takes effect after you restart the app.
+- **Shared message file**: Paste a Dropbox, Google Docs, or Google Drive share link, or a file path, into **Shared message file** in Display settings and choose **Apply**. The app reads that text file every 15 seconds and shows one message per line. This lets you change the messages from a phone or another PC without showing the editor on a shared screen. Blank lines and lines starting with `#` are skipped. **Save sample file…** saves an example. Share it so that anyone with the link can view it. Anyone with the link can open the file, so keep personal information out of it.
+- **Content**: Choose **Content** to show your own items and shared messages together (default), only your items, or only shared messages. You can also switch it from the tray menu without opening the editor, so your item list never appears on a shared screen. Showing only shared messages also hides the due-soon and overdue warnings for your items.
 - **Hide and exit**: Use the tray menu to hide the ticker or exit. The **×** at the right end of the bar also exits.
 
 The left end of the bar shows the input mode of the current window (**한** for Korean, **A** for English), and the right end shows today's date. You can hide either label in Display settings.

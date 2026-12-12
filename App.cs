@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
+using static ChojemaTickerBar.UiText;
 
 namespace ChojemaTickerBar;
 
@@ -55,12 +56,13 @@ internal sealed class App : Application
         try
         {
             state = TickerState.Load(statePath);
+            Use(state.Language);
         }
         catch (FileNotFoundException) { }
         catch (DirectoryNotFoundException) { }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"일정과 메모를 읽을 수 없습니다.\n{statePath}\n\n{error.Message}",
+            MessageBox.Show(T($"일정과 메모를 읽을 수 없습니다.\n{statePath}\n\n{error.Message}", $"Cannot read your appointments and notes.\n{statePath}\n\n{error.Message}"),
                 "Chojema TickerBar", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
@@ -76,7 +78,7 @@ internal sealed class App : Application
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show($"보관 기간이 지난 항목을 저장 파일에서 정리할 수 없습니다.\n\n{error.Message}",
+                MessageBox.Show(T($"보관 기간이 지난 항목을 저장 파일에서 정리할 수 없습니다.\n\n{error.Message}", $"Cannot remove expired deleted items from the data file.\n\n{error.Message}"),
                     "Chojema TickerBar", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -88,31 +90,19 @@ internal sealed class App : Application
             Padding = new Forms.Padding(4),
             Renderer = new Forms.ToolStripProfessionalRenderer(new FlatMenuColors()) { RoundedEdges = false }
         };
-        toggle = menu.Items.Add("티커 숨기기");
+        toggle = menu.Items.Add(T("티커 숨기기", "Hide ticker"));
         toggle.Click += (_, _) => ToggleTicker();
-        menu.Items.Add("일정과 메모 관리", null, (_, _) => OpenEditor());
+        menu.Items.Add(T("일정과 메모 관리", "Manage appointments and notes"), null, (_, _) => OpenEditor());
         // Switching here keeps the editor's item list off a shared screen.
-        var content = new Forms.ToolStripMenuItem("표시할 내용");
-        string[] contentLabels = ["일정과 메모, 공유 문구 모두", "일정과 메모만", "공유 문구만"];
-        foreach (var mode in Enum.GetValues<TickerContent>())
-        {
-            var option = new Forms.ToolStripMenuItem(contentLabels[(int)mode]) { Padding = new Forms.Padding(4, 6, 24, 6) };
-            option.Click += (_, _) => SetContent(mode);
-            content.DropDownItems.Add(option);
-        }
-        var contentDropDown = (Forms.ToolStripDropDownMenu)content.DropDown;
-        contentDropDown.ShowImageMargin = false;
-        contentDropDown.ShowCheckMargin = true;
-        contentDropDown.Renderer = menu.Renderer;
-        contentDropDown.Font = menu.Font;
-        content.DropDownOpening += (_, _) =>
-        {
-            for (int index = 0; index < content.DropDownItems.Count; index++)
-                ((Forms.ToolStripMenuItem)content.DropDownItems[index]).Checked = index == (int)state.Content;
-        };
-        menu.Items.Add(content);
+        AddChoices(menu, T("표시할 내용", "Content"),
+            [T("일정과 메모, 공유 문구 모두", "Items and shared messages"), T("일정과 메모만", "Items only"),
+                T("공유 문구만", "Shared messages only")],
+            () => (int)state.Content, choice => SetContent((TickerContent)choice));
+        // Always in both languages: someone who cannot read the current one must still find it.
+        AddChoices(menu, "언어(Language)", ["Windows 설정 따르기(Follow Windows)", "한국어", "English"],
+            () => (int)state.Language, choice => SetLanguage((UiLanguage)choice));
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("종료", null, (_, _) => Shutdown());
+        menu.Items.Add(T("종료", "Exit"), null, (_, _) => Shutdown());
         foreach (Forms.ToolStripItem item in menu.Items)
             item.Padding = new Forms.Padding(10, 6, 24, 6);
         using var iconStream = GetResourceStream(
@@ -143,23 +133,23 @@ internal sealed class App : Application
         if (string.IsNullOrWhiteSpace(state.FeedSource))
         {
             SetFeed([]);
-            return "공유 문구를 사용하지 않습니다.";
+            return T("공유 문구를 사용하지 않습니다.", "Shared messages are off.");
         }
 
         string source = state.FeedSource;
         try
         {
             if (TickerFeed.Address(source) is not { } address)
-                return "주소는 https:// 링크나 C:\\… 같은 파일 경로로 입력하세요.";
+                return T("주소는 https:// 링크나 C:\\… 같은 파일 경로로 입력하세요.", "Enter an https:// link or a file path such as C:\\…");
             var lines = await TickerFeed.Fetch(address);
             if (source == state.FeedSource)
                 SetFeed(lines);
-            return $"공유 문구 {lines.Length}줄을 불러왔습니다.";
+            return T($"공유 문구 {lines.Length}줄을 불러왔습니다.", $"Shared messages loaded: {lines.Length}");
         }
         catch (Exception error) when (error is HttpRequestException or IOException or
             UnauthorizedAccessException or TaskCanceledException)
         {
-            return $"공유 문구를 불러올 수 없습니다. 15초 뒤 다시 시도합니다.\n{error.Message}";
+            return T($"공유 문구를 불러올 수 없습니다. 15초 뒤 다시 시도합니다.\n{error.Message}", $"Cannot load the shared messages. Trying again in 15 seconds.\n{error.Message}");
         }
         finally
         {
@@ -168,20 +158,55 @@ internal sealed class App : Application
         }
     }
 
+    private static void AddChoices(Forms.ContextMenuStrip menu, string title, string[] labels,
+        Func<int> current, Action<int> choose)
+    {
+        var parent = new Forms.ToolStripMenuItem(title);
+        for (int index = 0; index < labels.Length; index++)
+        {
+            int choice = index;
+            var option = new Forms.ToolStripMenuItem(labels[index]) { Padding = new Forms.Padding(4, 6, 24, 6) };
+            option.Click += (_, _) => choose(choice);
+            parent.DropDownItems.Add(option);
+        }
+        var dropDown = (Forms.ToolStripDropDownMenu)parent.DropDown;
+        dropDown.ShowImageMargin = false;
+        dropDown.ShowCheckMargin = true;
+        dropDown.Renderer = menu.Renderer;
+        dropDown.Font = menu.Font;
+        parent.DropDownOpening += (_, _) =>
+        {
+            for (int index = 0; index < parent.DropDownItems.Count; index++)
+                ((Forms.ToolStripMenuItem)parent.DropDownItems[index]).Checked = index == current();
+        };
+        menu.Items.Add(parent);
+    }
+
     private void SetContent(TickerContent content)
     {
-        if (content == state.Content)
-            return;
+        if (content != state.Content)
+            SaveFromMenu(state with { Content = content });
+    }
 
+    private void SetLanguage(UiLanguage language)
+    {
+        if (language != state.Language && SaveFromMenu(state with { Language = language }))
+            MessageBox.Show(RestartNotice(language), "Chojema TickerBar", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private bool SaveFromMenu(TickerState updated)
+    {
         try
         {
-            Save(state with { Content = content });
+            Save(updated);
             editor?.Sync(state);
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"표시할 내용을 저장할 수 없습니다.\n\n{error.Message}",
+            MessageBox.Show(T($"설정을 저장할 수 없습니다.\n\n{error.Message}", $"Cannot save the setting.\n\n{error.Message}"),
                 "Chojema TickerBar", MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
         }
     }
 
@@ -221,9 +246,9 @@ internal sealed class App : Application
         ticker.Closed += (_, _) =>
         {
             ticker = null;
-            toggle!.Text = "티커 표시";
+            toggle!.Text = T("티커 표시", "Show ticker");
         };
-        toggle!.Text = "티커 숨기기";
+        toggle!.Text = T("티커 숨기기", "Hide ticker");
         ticker.Show();
     }
 

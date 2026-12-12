@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using static ChojemaTickerBar.UiText;
 
 namespace ChojemaTickerBar;
 
@@ -20,7 +21,7 @@ internal static class TickerFeed
         MaxResponseContentBufferSize = MaxBytes
     };
 
-    public const string Sample = """
+    public static string Sample => T("""
         # Chojema TickerBar 공유 문구 파일
         # 한 줄에 문구 하나씩 쓰면 위에서부터 차례로 티커에 흐릅니다.
         # #으로 시작하는 줄과 빈 줄은 표시하지 않습니다. 잠시 내릴 문구는 앞에 #을 붙이세요.
@@ -30,7 +31,17 @@ internal static class TickerFeed
         첫 번째 문구입니다
         두 번째 문구입니다
         # 앞에 #을 붙인 이 문구는 표시되지 않습니다
-        """;
+        """, """
+        # Chojema TickerBar shared message file
+        # Write one message per line. They scroll on the ticker from top to bottom.
+        # Blank lines and lines starting with # are skipped. Put # in front of a message to hide it for now.
+        # Upload this file to Dropbox or Google Drive, or paste it into Google Docs, then paste the share link into the app.
+        # To change messages, edit and save the same file without renaming it. Save it as UTF-8.
+
+        This is the first message
+        This is the second message
+        # This message starts with # and is not shown
+        """);
 
     public static string[] Parse(string text) => text
         .TrimStart('﻿')
@@ -80,7 +91,7 @@ internal static class TickerFeed
             while (total < buffer.Length && (read = await file.ReadAsync(buffer.AsMemory(total))) > 0)
                 total += read;
             if (total > MaxBytes)
-                throw new IOException("문구 파일이 64KB보다 큽니다.");
+                throw new IOException(T("문구 파일이 64KB보다 큽니다.", "The message file is larger than 64 KB."));
             return Parse(Encoding.UTF8.GetString(buffer, 0, total));
         }
 
@@ -88,7 +99,7 @@ internal static class TickerFeed
         response.EnsureSuccessStatusCode();
         // A private link answers with a sign-in or preview page, which must not scroll as text.
         if (response.Content.Headers.ContentType?.MediaType == "text/html")
-            throw new HttpRequestException("텍스트 파일이 아니라 웹 페이지가 왔습니다. 링크를 ‘링크가 있는 모든 사용자’에게 공개했는지 확인하세요.");
+            throw new HttpRequestException(T("텍스트 파일이 아니라 웹 페이지가 왔습니다. 링크를 ‘링크가 있는 모든 사용자’에게 공개했는지 확인하세요.", "The link returned a web page, not a text file. Check that anyone with the link can view it."));
         return Parse(await response.Content.ReadAsStringAsync());
     }
 }

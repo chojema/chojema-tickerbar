@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using ChojemaTickerBar;
 
+UiText.Use(UiLanguage.Korean);
 var now = DateTimeOffset.Parse("2026-11-24T14:00:00+09:00");
 var evening = new DateTimeOffset(new DateTime(2026, 11, 24, 23, 59, 0, DateTimeKind.Local));
 var midnight = new DateTimeOffset(new DateTime(2026, 11, 25, 0, 0, 0, DateTimeKind.Local));
@@ -259,6 +260,28 @@ try
     var reloaded = TickerState.Load(path);
     Assert(reloaded.FeedSource == feedPath && reloaded.FeedLines.Length == 0 && reloaded.Items.Length == 1,
         "Only the feed address is saved, never its lines.");
+
+    Assert(reloaded.Language == UiLanguage.System &&
+        (reloaded with { Language = (UiLanguage)9 }).Language == UiLanguage.System,
+        "A missing or unknown language should follow Windows.");
+    (reloaded with { Language = UiLanguage.English }).Save(path);
+    Assert(TickerState.Load(path).Language == UiLanguage.English, "The language setting should be saved.");
+    foreach (var (culture, english) in new[] { ("ko-KR", false), ("en-US", true), ("ja-JP", true) })
+    {
+        System.Globalization.CultureInfo.CurrentUICulture = new(culture);
+        UiText.Use(UiLanguage.System);
+        Assert(UiText.English == english, $"The default language is wrong for {culture}.");
+    }
+    UiText.Use(UiLanguage.Korean);
+    Assert(UiText.RestartNotice(UiLanguage.English).StartsWith("Language saved") &&
+        UiText.RestartNotice(UiLanguage.Korean).StartsWith("언어를"),
+        "The restart notice should use the chosen language, not the current one.");
+    UiText.Use(UiLanguage.English);
+    var tuesday = new DateTimeOffset(new DateTime(2026, 12, 1, 14, 30, 0, DateTimeKind.Local));
+    var translated = new TickerState { Items = [new("Memo", tuesday)] }.GetContent(tuesday.AddHours(-1));
+    Assert(translated.Labels.Single() == "[Due soon] 12/1 (Tue) 14:30  Memo" && translated.DateLabel == "Tue, Dec 1" &&
+        new TickerItem("Memo", Completed: true).Status == "Done" && TickerFeed.Parse(TickerFeed.Sample).Length == 2,
+        "English labels should use English dates and warnings.");
 
     Console.WriteLine("Ticker state checks passed.");
 }
