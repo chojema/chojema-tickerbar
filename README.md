@@ -6,6 +6,9 @@
 
 한국어 | [English](README.en.md)
 
+앱 화면은 한국어와 영어를 지원하며, 처음에는 Windows 표시 언어를 따릅니다.<br>
+The app is available in Korean and English.
+
 ## 설치
 
 1. [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)을 설치합니다.
