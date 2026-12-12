@@ -157,18 +157,18 @@
                                        FontSize="20" FontWeight="SemiBold" Padding="0" VerticalAlignment="Center" />
                             </DockPanel>
                             <DataGrid x:Name="ItemsGrid" Grid.Row="1" Margin="8,0,8,8"
-                                      SelectionChanged="Items_SelectionChanged"
+                                      SelectionChanged="Items_SelectionChanged" Sorting="Items_Sorting"
                                       AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                                      CanUserReorderColumns="False" CanUserSortColumns="False"
+                                      CanUserReorderColumns="False"
                                       CanUserResizeRows="False" SelectionMode="Single"
                                       HeadersVisibility="Column" GridLinesVisibility="None"
                                       Background="Transparent" BorderThickness="0" RowHeight="40"
                                       AutomationProperties.LabeledBy="{Binding ElementName=ItemsLabel}">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="내용" Binding="{Binding Text}" Width="*" ElementStyle="{StaticResource UrgencyText}" />
-                                    <DataGridTextColumn Header="일정" Binding="{Binding DisplayTime}" Width="140" ElementStyle="{StaticResource UrgencyText}" />
-                                    <DataGridTextColumn Header="반복" Binding="{Binding RepeatLabel}" Width="64" ElementStyle="{StaticResource UrgencyText}" />
-                                    <DataGridTextColumn Header="상태" Binding="{Binding Status}" Width="72" ElementStyle="{StaticResource UrgencyText}" />
+                                    <DataGridTextColumn Header="내용" Binding="{Binding Text}" SortMemberPath="Text" Width="*" ElementStyle="{StaticResource UrgencyText}" />
+                                    <DataGridTextColumn Header="일정" Binding="{Binding DisplayTime}" SortMemberPath="Schedule" Width="140" ElementStyle="{StaticResource UrgencyText}" />
+                                    <DataGridTextColumn Header="반복" Binding="{Binding RepeatLabel}" CanUserSort="False" Width="64" ElementStyle="{StaticResource UrgencyText}" />
+                                    <DataGridTextColumn Header="상태" Binding="{Binding Status}" SortMemberPath="Status" Width="72" ElementStyle="{StaticResource UrgencyText}" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>

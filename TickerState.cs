@@ -15,6 +15,9 @@ internal enum TickerUrgency { None, Imminent, Overdue }
 // Both stays first so saved files without the setting keep showing everything.
 internal enum TickerContent { Both, ItemsOnly, FeedOnly }
 
+// Names match SortMemberPath on the editor's list columns.
+internal enum ItemSort { None, Text, Schedule, Status }
+
 internal sealed record TickerItem(string Text, DateTimeOffset? DueAt = null, bool Pinned = false,
     bool Completed = false, RepeatInterval Repeat = RepeatInterval.None, int? RepeatDay = null,
     DateOnly? DueDate = null)
@@ -179,6 +182,29 @@ internal sealed record TickerState
             Items = [.. Items, item],
             DeletedItems = retained.DeletedItems.Where(candidate => !ReferenceEquals(candidate, entry)).ToArray()
         };
+    }
+
+    // Positions in Items in display order: completed items stay last, and undated items follow scheduled ones.
+    public int[] ListOrder(ItemSort sort, bool descending, DateTimeOffset now)
+    {
+        var order = Enumerable.Range(0, Items.Length).OrderBy(index => Items[index].Completed);
+        return (sort switch
+        {
+            ItemSort.Text => By(order, item => item.Text, StringComparer.CurrentCulture),
+            ItemSort.Schedule => By(order.ThenBy(index => Items[index].Deadline is null), item => item.Deadline),
+            ItemSort.Status => By(order, item => item.UrgencyAt(now) switch
+            {
+                TickerUrgency.Overdue => 0,
+                TickerUrgency.Imminent => 1,
+                _ => item.Pinned ? 2 : 3
+            }),
+            _ => order
+        }).ToArray();
+
+        IOrderedEnumerable<int> By<T>(IOrderedEnumerable<int> source, Func<TickerItem, T> key,
+            IComparer<T>? comparer = null) => descending
+                ? source.ThenByDescending(index => key(Items[index]), comparer)
+                : source.ThenBy(index => key(Items[index]), comparer);
     }
 
     public IEnumerable<TickerItem> ActiveItems(DateTimeOffset now) =>

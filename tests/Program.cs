@@ -62,6 +62,27 @@ try
     Assert(loaded.ActiveItems(now).Select(item => item.Text)
         .SequenceEqual(new[] { "고정 메모", "가까운 일정", "나중 일정", "메모" }),
         "The ticker should omit completed and expired entries and order the remaining entries.");
+    var list = new TickerState
+    {
+        Items =
+        [
+            new("다", now.AddDays(5)), new("완료", now.AddDays(-1), Completed: true), new("나"),
+            new("가", now.AddHours(2)), new("라", Pinned: true),
+            new("마", now.AddDays(-1), Repeat: RepeatInterval.Weekly), new("나")
+        ]
+    };
+    foreach (var (sort, descending, expected) in new (ItemSort, bool, int[])[]
+    {
+        (ItemSort.None, false, [0, 2, 3, 4, 5, 6, 1]),
+        (ItemSort.Text, false, [3, 2, 6, 0, 4, 5, 1]),
+        (ItemSort.Text, true, [5, 4, 0, 2, 6, 3, 1]),
+        (ItemSort.Schedule, false, [5, 3, 0, 2, 4, 6, 1]),
+        (ItemSort.Schedule, true, [0, 3, 5, 2, 4, 6, 1]),
+        (ItemSort.Status, false, [5, 3, 4, 0, 2, 6, 1]),
+        (ItemSort.Status, true, [0, 2, 6, 4, 3, 5, 1])
+    })
+        Assert(list.ListOrder(sort, descending, now).SequenceEqual(expected),
+            $"The list should keep completed items last when sorted by {sort}, descending {descending}.");
     Assert(!loaded.ActiveItems(now.AddMinutes(10)).Any(item => item.Text == "가까운 일정"),
         "An appointment should disappear at its scheduled instant.");
     (loaded with { AlwaysOnTop = true, MoveLeftToRight = true, ShowCurrentDate = false }).Save(path);

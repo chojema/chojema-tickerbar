@@ -34,6 +34,7 @@ To start the app at sign-in, turn on **Windows 로그인 시 자동 실행** (St
 - **Manage items**: Double-click the ticker or the tray icon.
 - **Dates**: Type `12-1`, `2026-12-01`, or `12-1 14:30`, or pick with the calendar and clock buttons. Leave the date empty to make a note.
 - **Repeat**: Choose daily, weekly, monthly, or yearly. Checking **완료** (Done) on a recurring item moves it to the next occurrence.
+- **Sorting the list**: Completed items always stay at the bottom. Click the **내용** (Text), **일정** (Schedule), or **상태** (Status) header to switch between ascending, descending, and the order you entered them. The ticker order does not change.
 - **Deleted items** are kept for 30 days, up to 100 items. Open **삭제한 항목** (Deleted items) and choose **복원** (Restore) or **수정 후 복원** (Edit and restore).
 - **Warnings**: Items due within 24 hours (1 hour for daily items) are shown in a warning color as **[임박]** (due soon), and missed recurring items as **[지연]** (overdue).
 - **Display settings**: Change the monitor, top or bottom edge, scroll direction, font size (12–60, default 15), date and input language badges, and always-on-top mode. Changes apply immediately. Use the **−** and **+** buttons to change the font size one step at a time. The ticker grows taller at larger font sizes.

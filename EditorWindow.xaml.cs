@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -23,6 +24,9 @@ public partial class EditorWindow : Window
     private TickerState state;
     private StartupRegistration? startupRegistration;
     private DeletedTickerItem? editingDeleted;
+    private int[] listOrder = [];
+    private DataGridColumn? sortColumn;
+    private bool sortDescending;
 
     internal EditorWindow(TickerState state, Action<TickerState> save,
         Func<System.Threading.Tasks.Task<string>> refreshFeed)
@@ -40,7 +44,7 @@ public partial class EditorWindow : Window
             var schedule = ReadSchedule();
             DatePreview.Text = TickerItem.FormatSchedule(schedule?.Time, schedule?.Day);
         };
-        ItemsGrid.ItemsSource = state.Items;
+        ShowItems(-1);
         var monitors = new List<MonitorOption> { new("기본 모니터 따라가기", null) };
         foreach (var screen in Forms.Screen.AllScreens)
         {
@@ -88,6 +92,35 @@ public partial class EditorWindow : Window
     {
         editingDeleted = null;
         SetFields();
+    }
+
+    private void Items_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        int selected = SelectedItemIndex;
+        (sortColumn, sortDescending) = sortColumn != e.Column ? (e.Column, false)
+            : sortDescending ? (null, false) : (e.Column, true);
+
+        // Sorting keeps the same item selected, so unsaved input must not be reloaded.
+        ItemsGrid.SelectionChanged -= Items_SelectionChanged;
+        ShowItems(selected);
+        ItemsGrid.SelectionChanged += Items_SelectionChanged;
+    }
+
+    // Rows are sorted for display only; this is the position in state.Items.
+    private int SelectedItemIndex => ItemsGrid.SelectedIndex < 0 ? -1 : listOrder[ItemsGrid.SelectedIndex];
+
+    private void ShowItems(int selected)
+    {
+        var sort = sortColumn is null ? ItemSort.None : Enum.Parse<ItemSort>(sortColumn.SortMemberPath);
+        listOrder = state.ListOrder(sort, sortDescending, DateTimeOffset.Now);
+        ItemsGrid.ItemsSource = listOrder.Select(index => state.Items[index]).ToArray();
+        foreach (var column in ItemsGrid.Columns)
+            column.SortDirection = column != sortColumn ? null
+                : sortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        ItemsGrid.SelectedIndex = Array.IndexOf(listOrder, selected);
+        if (ItemsGrid.SelectedItem is { } item)
+            ItemsGrid.ScrollIntoView(item);
     }
 
     private void New_Click(object sender, RoutedEventArgs e)
@@ -261,7 +294,7 @@ public partial class EditorWindow : Window
         }
 
         var items = new List<TickerItem>(state.Items);
-        int index = ItemsGrid.SelectedIndex;
+        int index = SelectedItemIndex;
         if (index >= 0)
             items[index] = item;
         else
@@ -272,24 +305,20 @@ public partial class EditorWindow : Window
 
         string confirmation = advancing ? "완료 처리하고 다음 회차를 저장했습니다." : "항목을 저장했습니다.";
         if (Persist(state with { Items = items.ToArray() }, confirmation))
-        {
-            ItemsGrid.ItemsSource = state.Items;
-            ItemsGrid.SelectedIndex = index;
-            ItemsGrid.ScrollIntoView(item);
-        }
+            ShowItems(index);
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        int index = ItemsGrid.SelectedIndex;
-        if (index < 0 || MessageBox.Show(this, "선택한 항목을 ‘삭제한 항목’으로 옮기시겠습니까?", Title,
+        int row = ItemsGrid.SelectedIndex;
+        if (row < 0 || MessageBox.Show(this, "선택한 항목을 ‘삭제한 항목’으로 옮기시겠습니까?", Title,
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
-        if (Persist(state.DeleteItem(index, DateTimeOffset.UtcNow), "‘삭제한 항목’으로 옮겼습니다."))
+        if (Persist(state.DeleteItem(SelectedItemIndex, DateTimeOffset.UtcNow), "‘삭제한 항목’으로 옮겼습니다."))
         {
-            ItemsGrid.ItemsSource = state.Items;
-            ItemsGrid.SelectedIndex = Math.Min(index, state.Items.Length - 1);
+            ShowItems(-1);
+            ItemsGrid.SelectedIndex = Math.Min(row, state.Items.Length - 1);
         }
     }
 
@@ -349,10 +378,8 @@ public partial class EditorWindow : Window
         if (Persist(updated, "항목을 복원했습니다."))
         {
             editingDeleted = null;
-            ItemsGrid.ItemsSource = state.Items;
             EditorTabs.SelectedItem = ItemsTab;
-            ItemsGrid.SelectedIndex = state.Items.Length - 1;
-            ItemsGrid.ScrollIntoView(ItemsGrid.SelectedItem);
+            ShowItems(state.Items.Length - 1);
             ItemsGrid.Focus();
         }
     }
