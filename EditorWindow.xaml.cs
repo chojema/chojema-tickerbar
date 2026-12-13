@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -24,6 +26,11 @@ public partial class EditorWindow : Window
     private readonly Action<TickerState> save;
     private readonly Func<System.Threading.Tasks.Task<string>> refreshFeed;
     private TickerState state;
+    private readonly TickerState opening;
+    private readonly bool? openingStartup;
+    private bool syncing;
+    private static readonly Version CurrentVersion = typeof(EditorWindow).Assembly.GetName().Version!;
+    private const string LatestRelease = "https://github.com/chojema/chojema-tickerbar/releases/latest";
     private StartupRegistration? startupRegistration;
     private DeletedTickerItem? editingDeleted;
     private int[] listOrder = [];
@@ -33,16 +40,14 @@ public partial class EditorWindow : Window
     internal EditorWindow(TickerState state, Action<TickerState> save,
         Func<System.Threading.Tasks.Task<string>> refreshFeed)
     {
-        this.state = state;
+        opening = this.state = state;
         this.save = save;
         this.refreshFeed = refreshFeed;
         InitializeComponent();
+        VersionLabel.Text = $"Chojema TickerBar v{CurrentVersion.ToString(3)}";
         ReadAiOptions();
         Language = XmlLanguage.GetLanguage(English ? "en-US" : "ko-KR");
-        LanguagePicker.SelectedIndex = (int)state.Language;
         LanguagePicker.SelectionChanged += Language_SelectionChanged;
-        FeedSourceText.Text = state.FeedSource ?? "";
-        ContentPicker.SelectedIndex = (int)state.Content;
         ContentPicker.SelectionChanged += Content_SelectionChanged;
 
         DueText.TextChanged += (_, _) =>
@@ -59,15 +64,7 @@ public partial class EditorWindow : Window
         }
 
         MonitorPicker.ItemsSource = monitors;
-        MonitorPicker.SelectedValue = state.Monitor;
-        if (MonitorPicker.SelectedIndex < 0)
-            MonitorPicker.SelectedIndex = 0;
-        EdgePicker.SelectedIndex = state.AtBottom ? 1 : 0;
-        DirectionPicker.SelectedIndex = state.MoveLeftToRight ? 1 : 0;
-        UpdateFontSizeControls();
-        DateCheck.IsChecked = state.ShowCurrentDate;
-        InputLanguageCheck.IsChecked = state.ShowInputLanguage;
-        TopmostCheck.IsChecked = state.AlwaysOnTop;
+        ReadDisplayOptions();
         MonitorPicker.SelectionChanged += Monitor_SelectionChanged;
         EdgePicker.SelectionChanged += Setting_Changed;
         DirectionPicker.SelectionChanged += Setting_Changed;
@@ -79,11 +76,29 @@ public partial class EditorWindow : Window
             toggle.Unchecked += Setting_Changed;
         }
         ReadStartupSetting();
+        openingStartup = startupRegistration is null ? null : StartupCheck.IsChecked;
+    }
+
+    private void ReadDisplayOptions()
+    {
+        syncing = true;
+        Sync(state);
+        FeedSourceText.Text = state.FeedSource ?? "";
+        MonitorPicker.SelectedValue = state.Monitor;
+        if (MonitorPicker.SelectedIndex < 0)
+            MonitorPicker.SelectedIndex = 0;
+        EdgePicker.SelectedIndex = state.AtBottom ? 1 : 0;
+        DirectionPicker.SelectedIndex = state.MoveLeftToRight ? 1 : 0;
+        UpdateFontSizeControls();
+        DateCheck.IsChecked = state.ShowCurrentDate;
+        InputLanguageCheck.IsChecked = state.ShowInputLanguage;
+        TopmostCheck.IsChecked = state.AlwaysOnTop;
+        syncing = false;
     }
 
     private void Monitor_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MonitorPicker.SelectedItem is not MonitorOption selected || selected.DeviceName == state.Monitor)
+        if (syncing || MonitorPicker.SelectedItem is not MonitorOption selected || selected.DeviceName == state.Monitor)
             return;
 
         if (Persist(state with { Monitor = selected.DeviceName }, T($"티커 표시 모니터를 저장했습니다. ({selected.Label})", $"Display saved. ({selected.Label})")))
@@ -501,7 +516,8 @@ public partial class EditorWindow : Window
         Report(T("공유 문구를 불러오는 중입니다.", "Loading shared messages…"));
         try
         {
-            Report(await refreshFeed());
+            var message = await refreshFeed();
+            if (source == state.FeedSource) Report(message);
         }
         finally
         {
@@ -575,6 +591,7 @@ public partial class EditorWindow : Window
 
     private void Setting_Changed(object sender, RoutedEventArgs e)
     {
+        if (syncing) return;
         Persist(state with
         {
             AlwaysOnTop = TopmostCheck.IsChecked == true,
@@ -600,6 +617,91 @@ public partial class EditorWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
+    }
+
+    private void RestoreSettings_Click(object sender, RoutedEventArgs e)
+    {
+        bool undo = sender == UndoSettings;
+        bool display = sender == ResetDisplay;
+        var target = undo ? state.WithSettingsFrom(opening) :
+            display ? state.WithSettingsFrom(new TickerState { Ai = state.Ai }) : state with { Ai = new() };
+        bool? startup = undo ? openingStartup : display ? false : null;
+        if (display && (StartupCheck.IsChecked == true || state.FeedSource is not null) &&
+            MessageBox.Show(this, T("표시 설정을 기본값으로 복원하면 공유 문구 주소가 지워지고 자동 실행이 꺼집니다. 계속하시겠습니까?",
+                "Restoring display defaults clears the shared message address and turns off start at sign-in. Continue?"),
+                Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        bool refresh = state.FeedSource != target.FeedSource;
+        string message = undo ? T("창을 열 때의 설정으로 되돌렸습니다.", "Restored settings from when this window opened.")
+            : T("이 탭의 기본값을 복원했습니다.", "Restored defaults for this tab.");
+        if (target.Language != state.Language)
+            message += " " + RestartNotice(target.Language);
+        if (!Persist(target, message)) return;
+        ReadAiOptions();
+        if (undo || display)
+        {
+            ReadDisplayOptions();
+            if (refresh) _ = refreshFeed();
+            if (startupRegistration is not null && startup is bool enabled && StartupCheck.IsChecked != enabled)
+            {
+                StartupCheck.IsChecked = enabled;
+                Startup_Click(StartupCheck, e);
+                if (StartupCheck.IsChecked == enabled) Report(message);
+            }
+        }
+    }
+
+    private void CloseEditor_Click(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.Escape) return;
+        if (CalendarPopup.IsOpen || ClockPopup.IsOpen)
+            Picker_PreviewKeyDown(this, e);
+        else
+        {
+            e.Handled = true;
+            Close();
+        }
+    }
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdate.IsEnabled = false;
+        Report(T("새 버전을 확인하고 있습니다.", "Checking for updates…"));
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1024 * 1024 };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd($"ChojemaTickerBar/{CurrentVersion.ToString(3)}");
+            using var json = JsonDocument.Parse(await client.GetStringAsync(
+                "https://api.github.com/repos/chojema/chojema-tickerbar/releases/latest"));
+            if (!IsVisible) return;
+            if (json.RootElement.ValueKind != JsonValueKind.Object ||
+                !json.RootElement.TryGetProperty("tag_name", out var tag) || tag.ValueKind != JsonValueKind.String ||
+                !Version.TryParse(tag.GetString()!.TrimStart('v'), out var latest))
+                throw new JsonException();
+            if (latest <= CurrentVersion)
+            {
+                Report(T("현재 최신 버전을 사용하고 있습니다.", "You are up to date."));
+                return;
+            }
+            string notice = T($"새 버전 v{latest}이 있습니다.", $"Version {latest} is available.");
+            Report(notice);
+            if (MessageBox.Show(this, notice + " " + T("다운로드 페이지를 여시겠습니까?", "Open the download page?"),
+                Title, MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LatestRelease) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is HttpRequestException or System.Threading.Tasks.TaskCanceledException or JsonException)
+        {
+            Report(T("업데이트를 확인할 수 없습니다. 잠시 후 다시 시도하세요.", "Could not check for updates. Try again later."));
+        }
+        catch (Win32Exception)
+        {
+            Report(T("다운로드 페이지를 열 수 없습니다.", "Could not open the download page.") + " " + LatestRelease);
+        }
+        finally { CheckUpdate.IsEnabled = true; }
     }
 
     private void Report(string message)

@@ -26,6 +26,11 @@ var directory = Directory.CreateTempSubdirectory("ChojemaTickerBar-checks-");
 string path = Path.Combine(directory.FullName, "state.json");
 try
 {
+    var afterDelete = (state with { FontSize = 30, Ai = new(Enabled: true) }).DeleteItem(0, now);
+    var reverted = afterDelete.WithSettingsFrom(state);
+    Assert(reverted.FontSize == state.FontSize && reverted.Ai == state.Ai &&
+        reverted.Items == afterDelete.Items && reverted.DeletedItems == afterDelete.DeletedItems &&
+        reverted.DeletedItems.Length == 1, "Undo settings without reverting item changes or trash");
     var ai = new AiOptions(Enabled: true, Only: true);
     var limits = System.Text.Json.Nodes.JsonNode.Parse("""{"primary":{"windowDurationMins":300,"usedPercent":18}}""");
     var (five, week) = CodexRateLimitParser.Parse(limits);
@@ -38,8 +43,13 @@ try
         gauges.Text[f.Offset..].StartsWith("100%") && gauges.Text[w.Offset..].StartsWith("0%") &&
         usage.Format(ai, now)?.Five?.Remaining == 82, "Rings always represent remaining quota");
     var sundayReset = new DateTimeOffset(new DateTime(2026, 12, 13, 14, 0, 0, DateTimeKind.Local));
-    Assert(new Usage("Codex", new(25, sundayReset), null).Format(ai with { Reset = true }, now)!.Text
-        .Contains("잔여(초기화 12/13(日) 14:00)"), "Local reset date and weekday");
+    var resetOptions = ai with { Reset = true };
+    var resetText = new Usage("Codex", new(25, sundayReset), new(40, sundayReset))
+        .Format(resetOptions, sundayReset.AddHours(-2))!.Text;
+    Assert(resetText.Contains("5시간 75% 잔여(초기화 14:00)") &&
+        resetText.Contains("주간 60% 잔여(초기화 12/13(日) 14:00)"), "Short and weekly reset formats");
+    Assert(new Usage("Codex", new(25, midnight.AddMinutes(90)), null)
+        .Format(resetOptions, midnight.AddMinutes(-30))!.Text.Contains("잔여(초기화 내일 01:30)"), "Overnight reset");
     var cache = ClaudeUsageRecord.FromJson("""{"capturedAt":1790000000,"sevenDay":{"usedPercent":12,"resetsAt":1900000000}}""");
     Assert(new Usage("Claude Code", null, cache?.Weekly).Format(ai with { Reset = true, Used = true }, now)!.Text
         .Contains("주간 12% 사용(초기화"), "Claude usage and reset");

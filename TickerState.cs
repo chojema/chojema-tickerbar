@@ -167,6 +167,9 @@ internal sealed record TickerState
     [JsonIgnore]
     public string[] FeedLines { get; init; } = [];
 
+    public TickerState WithSettingsFrom(TickerState source) =>
+        source with { Items = Items, DeletedItems = DeletedItems };
+
     public TickerState PruneDeletedItems(DateTimeOffset now)
     {
         var retained = DeletedItems

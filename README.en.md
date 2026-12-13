@@ -47,12 +47,20 @@ To start the app at sign-in, turn on **Start at Windows sign-in** at the bottom 
 
 The left end of the bar shows the input mode of the current window (**한** for Korean, **A** for English), and the right end shows today's date. You can hide either label in Display settings.
 
+### Settings and updates
+
+The bottom of the window shows your version. Select **Check for updates** to compare it with the latest GitHub release. **Close** or Esc closes the window and keeps the ticker running.
+
+**Undo settings changes** restores the settings from when you opened the window and keeps your appointments, notes, and deleted items. **Restore defaults** affects only the current tab. Restoring display defaults clears the shared message address and turns off start at sign-in.
+
 ### AI usage
 
 Double-click the ticker, open **AI usage**, and turn on **Show AI usage on the ticker**. It is off by default. Select services and show remaining or used percentages for the 5-hour and weekly limits, with optional reset times. The ring beside each percentage always shows the remaining quota.
 
 - For Codex and Antigravity, install and sign in to each CLI. The ticker checks every minute. You can select **Gemini** and **Claude and GPT** separately for Antigravity.
 - For Claude Code, enable status line integration in AIUsageWidget and start a session. The ticker reads the local usage file every 15 seconds.
+
+For 5-hour limits, reset times appear as “14:00” or “tomorrow 01:30”. Weekly limits also show the date and weekday.
 
 **Show only AI usage** hides appointments, notes, and shared messages. AI usage stays visible even in shared messages only mode. Turn off AI usage before sharing your screen if needed.
 

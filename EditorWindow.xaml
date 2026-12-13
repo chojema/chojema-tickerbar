@@ -316,9 +316,12 @@
             <TabItem Header="{local:T '표시 설정', 'Display settings'}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="760" HorizontalAlignment="Left">
-                        <TextBlock Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,12"
-                                   Text="{local:T '바꾼 설정은 바로 티커에 적용되고 저장됩니다.', 'Changes are applied to the ticker and saved right away.'}" />
-
+                        <DockPanel Margin="0,0,0,10">
+                            <Button x:Name="ResetDisplay" DockPanel.Dock="Right" Click="RestoreSettings_Click"
+                                    Content="{local:T '기본값 복원', 'Restore defaults'}" Margin="12,0,0,0" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center"
+                                       Text="{local:T '설정을 바꾸면 바로 저장됩니다.', 'Settings are saved automatically.'}" />
+                        </DockPanel>
                         <Border Style="{StaticResource SettingCard}" Margin="0,0,0,12">
                             <DockPanel>
                                 <ComboBox x:Name="LanguagePicker" DockPanel.Dock="Right" Width="240" Margin="24,0,0,0" VerticalAlignment="Center"
@@ -476,6 +479,12 @@
             <TabItem Header="{local:T 'AI 사용량', 'AI usage'}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                        <DockPanel Margin="0,0,0,10">
+                            <Button x:Name="ResetAi" DockPanel.Dock="Right" Click="RestoreSettings_Click"
+                                    Content="{local:T '기본값 복원', 'Restore defaults'}" Margin="12,0,0,0" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center"
+                                       Text="{local:T '설정을 바꾸면 바로 저장됩니다.', 'Settings are saved automatically.'}" />
+                        </DockPanel>
                         <Border Style="{StaticResource SettingCard}">
                             <DockPanel>
                                 <CheckBox x:Name="AiEnabled" DockPanel.Dock="Right" VerticalAlignment="Center"
@@ -516,7 +525,18 @@
             </TabItem>
         </TabControl>
 
-        <TextBlock x:Name="Feedback" Grid.Row="2" Margin="2,10,0,0" MinHeight="18" TextWrapping="Wrap"
-                   Style="{StaticResource Caption}" FontSize="13" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Grid.Row="2">
+            <TextBlock x:Name="Feedback" Margin="2,6,0,6" MinHeight="18" TextWrapping="Wrap"
+                       Style="{StaticResource Caption}" FontSize="13" AutomationProperties.LiveSetting="Polite" />
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="VersionLabel" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="2,0,12,0" />
+                <Button x:Name="CheckUpdate" Content="{local:T '업데이트 확인', 'Check for updates'}" Click="CheckUpdate_Click" />
+                <Button x:Name="CloseEditor" DockPanel.Dock="Right" MinWidth="90" Margin="8,0,0,0"
+                        Content="{local:T '닫기', 'Close'}" Click="CloseEditor_Click" Style="{DynamicResource AccentButtonStyle}" />
+                <Button x:Name="UndoSettings" DockPanel.Dock="Right" Content="{local:T '변경 사항 되돌리기', 'Undo settings changes'}"
+                        ToolTip="{local:T '창을 열 때의 설정으로 되돌립니다. 일정과 메모는 유지합니다.', 'Restore settings from when this window opened. Keep appointments and notes.'}"
+                        Click="RestoreSettings_Click" />
+            </DockPanel>
+        </StackPanel>
     </Grid>
 </Window>

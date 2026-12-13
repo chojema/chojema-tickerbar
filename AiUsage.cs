@@ -39,20 +39,28 @@ internal sealed record Usage(string Name, UsageWindow? Five, UsageWindow? Week, 
     {
         var text = new StringBuilder(Name);
         void Append(string part) => text.Append(text.Length == Name.Length ? "  " : "  /  ").Append(part);
-        Gauge? Add(string label, UsageWindow? window)
+        Gauge? Add(string label, UsageWindow? window, bool fiveHour)
         {
             if (window is null || window.HasExpired(now) || !double.IsFinite(window.UsedPercent)) return null;
             var percent = options.Used ? Math.Clamp(window.UsedPercent, 0, 100) : window.RemainingPercent;
             var mode = options.Used ? T("사용", "used") : T("잔여", "left");
-            var reset = options.Reset && window.ResetsAt is { } time
-                ? $"{T("(초기화", " (resets")} {TickerItem.FormatSchedule(time, null)})" : "";
+            string reset = "";
+            if (options.Reset && window.ResetsAt is { } time)
+            {
+                var local = time.LocalDateTime;
+                var days = (local.Date - now.LocalDateTime.Date).Days;
+                string when = fiveHour && days is 0 or 1
+                    ? (days == 1 ? T("내일 ", "tomorrow ") : "") + FormattableString.Invariant($"{local:HH:mm}")
+                    : TickerItem.FormatSchedule(time, null);
+                reset = $"{T("(초기화", " (resets")} {when})";
+            }
             Append(label + " ");
             var gauge = new Gauge(text.Length, window.RemainingPercent);
             text.Append($"{percent:0.#}% {mode}{reset}");
             return gauge;
         }
-        var five = Add(T("5시간", "5h"), Five);
-        var week = Add(T("주간", "Weekly"), Week);
+        var five = Add(T("5시간", "5h"), Five, fiveHour: true);
+        var week = Add(T("주간", "Weekly"), Week, fiveHour: false);
         if (Credits?.Unlimited == true) Append(T("크레딧 무제한", "Unlimited credits"));
         else if (Credits?.Balance is decimal balance) Append(T($"크레딧 {balance}", $"{balance} credits"));
         return text.Length == Name.Length ? null : new UsageLine(text.ToString(), five, week);
