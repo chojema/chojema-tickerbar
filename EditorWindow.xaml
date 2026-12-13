@@ -501,9 +501,9 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingTitle}" Text="{local:T '서비스', 'Services'}" />
                                     <WrapPanel Margin="0,8">
-                                        <CheckBox x:Name="AiCodex" Content="Codex" Margin="0,0,24,0" Click="Ai_Click" />
-                                        <CheckBox x:Name="AiClaude" Content="Claude Code" Margin="0,0,24,0" Click="Ai_Click" />
-                                        <CheckBox x:Name="AiGemini" Content="Antigravity (Gemini)" Margin="0,0,24,0" Click="Ai_Click" />
+                                        <CheckBox x:Name="AiCodex" Content="Codex" Margin="0,0,12,0" Click="Ai_Click" />
+                                        <CheckBox x:Name="AiClaude" Content="Claude Code" Margin="0,0,12,0" Click="Ai_Click" />
+                                        <CheckBox x:Name="AiGemini" Content="Antigravity (Gemini)" Margin="0,0,12,0" Click="Ai_Click" />
                                         <CheckBox x:Name="AiClaudeGpt" Content="Antigravity (Claude and GPT)" Click="Ai_Click" />
                                     </WrapPanel>
                                     <TextBlock Style="{StaticResource Caption}" Text="{local:T 'Codex와 Antigravity는 로그인된 CLI에서 1분마다 조회합니다. Claude Code는 AIUsageWidget에서 상태줄 연동을 설정하고 세션을 시작하면 15초마다 저장된 값을 읽습니다.', 'Codex and Antigravity use signed-in CLIs every minute. For Claude Code, enable status line integration in AIUsageWidget and start a session. Saved usage is read every 15 seconds.'}" />
@@ -512,7 +512,16 @@
                             <Border Style="{StaticResource SettingCard}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SettingTitle}" Text="{local:T '표시 방식', 'Display'}" />
-                                    <CheckBox x:Name="AiUsed" Content="{local:T '잔여량 대신 사용량 표시(원형 그래프는 잔여량)', 'Show used percentage (rings always show remaining quota)'}" Click="Ai_Click" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,6">
+                                        <Label Target="{Binding ElementName=ServicePicker}" VerticalAlignment="Center" Padding="0,0,14,0"
+                                               Content="{local:T '서비스 이름 표시 방식', 'Service labels on ticker'}" />
+                                        <ComboBox x:Name="ServicePicker" MinWidth="170">
+                                            <ComboBoxItem Content="{local:T '아이콘만', 'Icon only'}" />
+                                            <ComboBoxItem Content="{local:T '아이콘과 이름', 'Icon and name'}" />
+                                            <ComboBoxItem Content="{local:T '이름만', 'Name only'}" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <CheckBox x:Name="AiUsed" Content="{local:T '남은 양 대신 사용량 표시(원형 그래프는 남은 양)', 'Show used percentage (rings always show remaining quota)'}" Click="Ai_Click" />
                                     <CheckBox x:Name="AiReset" Content="{local:T '한도 초기화 시각 표시', 'Show reset times'}" Click="Ai_Click" />
                                     <CheckBox x:Name="AiOnly" Content="{local:T 'AI 사용량만 표시', 'Show only AI usage'}" Click="Ai_Click" />
                                     <TextBlock Style="{StaticResource Caption}" Text="{local:T 'AI 사용량만 표시하면 일정과 메모, 공유 문구가 잠시 숨겨집니다.', 'AI-only mode temporarily hides appointments, notes and shared messages.'}" />

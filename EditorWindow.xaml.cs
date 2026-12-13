@@ -45,7 +45,23 @@ public partial class EditorWindow : Window
         this.refreshFeed = refreshFeed;
         InitializeComponent();
         VersionLabel.Text = $"Chojema TickerBar v{CurrentVersion.ToString(3)}";
+        foreach (var check in new[] { AiCodex, AiClaude, AiGemini, AiClaudeGpt })
+        {
+            string label = (string)check.Content;
+            string service = check == AiCodex || check == AiClaude ? label : "Antigravity";
+            System.Windows.Automation.AutomationProperties.SetName(check, label);
+            check.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children = { UsageDisplay.Icon(service, 18), new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } }
+            };
+        }
         ReadAiOptions();
+        ServicePicker.SelectionChanged += (_, e) =>
+        {
+            if (ServicePicker.SelectedIndex >= 0 && ServicePicker.SelectedIndex != (int)this.state.Ai.Display)
+                Ai_Click(ServicePicker, e);
+        };
         Language = XmlLanguage.GetLanguage(English ? "en-US" : "ko-KR");
         LanguagePicker.SelectionChanged += Language_SelectionChanged;
         ContentPicker.SelectionChanged += Content_SelectionChanged;
@@ -570,6 +586,7 @@ public partial class EditorWindow : Window
         AiUsed.IsChecked = ai.Used;
         AiReset.IsChecked = ai.Reset;
         AiOnly.IsChecked = ai.Only;
+        ServicePicker.SelectedIndex = (int)ai.Display;
     }
 
     private void Ai_Click(object sender, RoutedEventArgs e)
@@ -578,7 +595,8 @@ public partial class EditorWindow : Window
             Enabled: AiEnabled.IsChecked == true, Codex: AiCodex.IsChecked == true, Claude: AiClaude.IsChecked == true,
             Antigravity: AiGemini.IsChecked == true || AiClaudeGpt.IsChecked == true,
             Used: AiUsed.IsChecked == true, Reset: AiReset.IsChecked == true, Only: AiOnly.IsChecked == true,
-            Gemini: AiGemini.IsChecked == true, ClaudeGpt: AiClaudeGpt.IsChecked == true);
+            Gemini: AiGemini.IsChecked == true, ClaudeGpt: AiClaudeGpt.IsChecked == true,
+            Display: (ServiceDisplay)ServicePicker.SelectedIndex);
         if (!ai.Codex && !ai.Claude && !ai.Antigravity)
         {
             ReadAiOptions();

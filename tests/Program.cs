@@ -35,7 +35,7 @@ try
     var limits = System.Text.Json.Nodes.JsonNode.Parse("""{"primary":{"windowDurationMins":300,"usedPercent":18}}""");
     var (five, week) = CodexRateLimitParser.Parse(limits);
     var usage = new Usage("Codex", five, week);
-    Assert(usage.Format(ai, now)?.Text == "Codex  5시간 82% 잔여", "Codex remaining");
+    Assert(usage.Format(ai, now)?.Text == "Codex  5시간 82% 남음", "Codex remaining");
     Assert(AiUsage.PollInterval("Codex").TotalSeconds == 60 && AiUsage.PollInterval("Antigravity").TotalSeconds == 60 &&
         AiUsage.PollInterval("Claude Code").TotalSeconds == 15, "Usage polling intervals");
     var gauges = new Usage("Test", new(100, null), new(0, null)).Format(ai with { Used = true }, now)!;
@@ -43,16 +43,34 @@ try
         gauges.Text[f.Offset..].StartsWith("100%") && gauges.Text[w.Offset..].StartsWith("0%") &&
         usage.Format(ai, now)?.Five?.Remaining == 82, "Rings always represent remaining quota");
     var sundayReset = new DateTimeOffset(new DateTime(2026, 12, 13, 14, 0, 0, DateTimeKind.Local));
+    Assert(JsonSerializer.Deserialize<AiOptions>("{}")!.Display == ServiceDisplay.Icon &&
+        JsonSerializer.Deserialize<AiOptions>("""{"Display":99}""")!.Display == ServiceDisplay.Icon &&
+        JsonSerializer.Deserialize<AiOptions>(JsonSerializer.Serialize(ai with { Display = ServiceDisplay.Name }))!.Display == ServiceDisplay.Name,
+        "Service icon default, invalid value and saved selection");
     var resetOptions = ai with { Reset = true };
     var resetText = new Usage("Codex", new(25, sundayReset), new(40, sundayReset))
         .Format(resetOptions, sundayReset.AddHours(-2))!.Text;
-    Assert(resetText.Contains("5시간 75% 잔여(초기화 14:00)") &&
-        resetText.Contains("주간 60% 잔여(초기화 12/13(日) 14:00)"), "Short and weekly reset formats");
+    Assert(resetText.Contains("5시간 75% 남음(14:00 초기화/2시간 0분 후)") &&
+        resetText.Contains("주간 60% 남음(日 14:00 초기화/2시간 0분 후)"), "Short and weekly reset formats");
     Assert(new Usage("Codex", new(25, midnight.AddMinutes(90)), null)
-        .Format(resetOptions, midnight.AddMinutes(-30))!.Text.Contains("잔여(초기화 내일 01:30)"), "Overnight reset");
+        .Format(resetOptions, midnight.AddMinutes(-30))!.Text.Contains("남음(내일 01:30 초기화/2시간 0분 후)"), "Overnight reset");
+    var weekly = new Usage("Codex", null, new(40, sundayReset));
+    string WeeklyAt(TimeSpan left) => weekly.Format(resetOptions, sundayReset - left)!.Text;
+    Assert(WeeklyAt(new TimeSpan(3, 4, 40, 0)).Contains("(日 14:00 초기화/3일 4시간 후)") &&
+        WeeklyAt(TimeSpan.FromDays(1).Add(TimeSpan.FromSeconds(1))).Contains("1일 0시간 후") &&
+        WeeklyAt(TimeSpan.FromDays(1)).Contains("24시간 0분 후") &&
+        WeeklyAt(new TimeSpan(23, 59, 0)).Contains("23시간 59분 후") &&
+        WeeklyAt(TimeSpan.FromSeconds(1)).Contains("0시간 1분 후") &&
+        weekly.Format(resetOptions, sundayReset) is null, "Weekly reset boundary and expiry");
+    var shortLimit = new Usage("Codex", new(25, sundayReset), null);
+    Assert(shortLimit.Format(resetOptions, sundayReset.AddMinutes(-74).AddSeconds(-5))!.Text
+        .Contains("남음(14:00 초기화/1시간 15분 후)") &&
+        shortLimit.Format(resetOptions, sundayReset.AddSeconds(-1))!.Text.Contains("0시간 1분 후") &&
+        shortLimit.Format(resetOptions, sundayReset) is null &&
+        !shortLimit.Format(ai, sundayReset.AddMinutes(-10))!.Text.Contains("초기화"), "Reset countdown and expiry");
     var cache = ClaudeUsageRecord.FromJson("""{"capturedAt":1790000000,"sevenDay":{"usedPercent":12,"resetsAt":1900000000}}""");
     Assert(new Usage("Claude Code", null, cache?.Weekly).Format(ai with { Reset = true, Used = true }, now)!.Text
-        .Contains("주간 12% 사용(초기화"), "Claude usage and reset");
+        .Contains("주간 12% 사용("), "Claude usage and reset");
     Assert(new Usage("expired", new(10, now), null).Format(ai, now) is null, "Expired quota");
     var geminiOnly = ai with { ClaudeGpt = false };
     var claudeGptOnly = ai with { Gemini = false };

@@ -8,12 +8,13 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\TickerBar.ico</ApplicationIcon>
     <Product>Chojema TickerBar</Product>
-    <Version>1.11.0</Version>
+    <Version>1.12.0</Version>
     <Authors>chojema</Authors>
     <Copyright>Copyright (c) 2026 chojema</Copyright>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
     <Resource Include="Assets/TickerBar.ico" />
+    <Resource Include="Assets/codex-mark.png;Assets/claudecode.png;Assets/antigravity.png;Assets/LobeHub-LICENSE.txt" />
   </ItemGroup>
 </Project>

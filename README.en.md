@@ -60,7 +60,9 @@ Double-click the ticker, open **AI usage**, and turn on **Show AI usage on the t
 - For Codex and Antigravity, install and sign in to each CLI. The ticker checks every minute. You can select **Gemini** and **Claude and GPT** separately for Antigravity.
 - For Claude Code, enable status line integration in AIUsageWidget and start a session. The ticker reads the local usage file every 15 seconds.
 
-For 5-hour limits, reset times appear as “14:00” or “tomorrow 01:30”. Weekly limits also show the date and weekday.
+Under **Service labels on ticker**, choose **Icon only** (default), **Icon and name**, or **Name only**. Antigravity model group names remain visible in all three modes.
+
+For 5-hour limits, the ticker shows the reset time and a countdown, such as “14:00 reset/in 1h 15m”. Resets after midnight include “tomorrow”. Weekly limits show the weekday, reset time and countdown, such as “Sun 14:00 reset/in 3d 4h”. With 24 hours or less remaining, the countdown switches to hours and minutes.
 
 **Show only AI usage** hides appointments, notes, and shared messages. AI usage stays visible even in shared messages only mode. Turn off AI usage before sharing your screen if needed.
 
@@ -71,5 +73,7 @@ For 5-hour limits, reset times appear as “14:00” or “tomorrow 01:30”. We
 To uninstall, delete the executable and this folder.
 
 ## License
+
+Service icons from [LobeHub](https://github.com/lobehub/lobe-icons). See the [icon license](Assets/LobeHub-LICENSE.txt).
 
 [MIT](LICENSE)

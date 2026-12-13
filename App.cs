@@ -22,10 +22,25 @@ internal sealed class App : Application
     private readonly AiUsage ai;
     private UsageLine[] aiLines = [];
 
-    public App() => ai = new AiUsage(UsageChanged);
+    private readonly DispatcherTimer countdown = new();
+
+    public App()
+    {
+        ai = new AiUsage(UsageChanged);
+        countdown.Tick += (_, _) => ai.RefreshCountdown();
+    }
+
+    private void ScheduleCountdown()
+    {
+        countdown.Stop();
+        if (ai.NextCountdown is not { } next) return;
+        countdown.Interval = TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling((next - DateTimeOffset.Now).TotalMilliseconds)));
+        countdown.Start();
+    }
 
     private void UsageChanged()
     {
+        ScheduleCountdown();
         editor?.ShowUsage(ai.Status);
         if (aiLines.SequenceEqual(ai.Lines)) return;
         aiLines = ai.Lines;
@@ -236,6 +251,7 @@ internal sealed class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        countdown.Stop();
         ai.Configure(new());
         feedTimer.Stop();
         tray?.Dispose();
@@ -292,6 +308,7 @@ internal sealed class App : Application
         if (state.Ai != updated.Ai)
         {
             ai.Configure(updated.Ai);
+            ScheduleCountdown();
             aiLines = ai.Lines;
             editor?.ShowUsage(ai.Status);
         }
