@@ -2,7 +2,9 @@
 
 <img src="docs/images/app-icon.png" alt="Chojema TickerBar app icon" width="80">
 
-A Windows app that scrolls your key appointments and notes along the edge of the screen. All data stays on your PC and is never sent anywhere. The app only downloads a shared message file if you set one.
+Chojema TickerBar scrolls appointments, notes, and shared messages along the edge of your Windows screen. Turn on **AI usage** to see how much of your Codex, Claude Code, and Antigravity limits you’ve used or have left and when they reset. You can also show AI usage on its own.
+
+Appointments and notes stay on your PC. The app reads shared messages from a file you specify. When you enable AI usage, it retrieves usage for the selected services through their command-line tools or a local integration file.
 
 [한국어](README.md) | English
 
