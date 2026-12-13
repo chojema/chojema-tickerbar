@@ -30,15 +30,32 @@ try
     var limits = System.Text.Json.Nodes.JsonNode.Parse("""{"primary":{"windowDurationMins":300,"usedPercent":18}}""");
     var (five, week) = CodexRateLimitParser.Parse(limits);
     var usage = new Usage("Codex", five, week);
-    Assert(usage.Format(ai, now) == "Codex  5시간 82% 잔여", "Codex remaining");
+    Assert(usage.Format(ai, now)?.Text == "Codex  5시간 82% 잔여", "Codex remaining");
+    Assert(AiUsage.PollInterval("Codex").TotalSeconds == 60 && AiUsage.PollInterval("Antigravity").TotalSeconds == 60 &&
+        AiUsage.PollInterval("Claude Code").TotalSeconds == 15, "Usage polling intervals");
+    var gauges = new Usage("Test", new(100, null), new(0, null)).Format(ai with { Used = true }, now)!;
+    Assert(gauges.Five is { Remaining: 0 } f && gauges.Week is { Remaining: 100 } w &&
+        gauges.Text[f.Offset..].StartsWith("100%") && gauges.Text[w.Offset..].StartsWith("0%") &&
+        usage.Format(ai, now)?.Five?.Remaining == 82, "Rings always represent remaining quota");
+    var sundayReset = new DateTimeOffset(new DateTime(2026, 12, 13, 14, 0, 0, DateTimeKind.Local));
+    Assert(new Usage("Codex", new(25, sundayReset), null).Format(ai with { Reset = true }, now)!.Text
+        .Contains("잔여(초기화 12/13(日) 14:00)"), "Local reset date and weekday");
     var cache = ClaudeUsageRecord.FromJson("""{"capturedAt":1790000000,"sevenDay":{"usedPercent":12,"resetsAt":1900000000}}""");
-    Assert(new Usage("Claude Code", null, cache?.Weekly).Format(ai with { Reset = true, Used = true }, now)!
-        .Contains("주간 12% 사용 (초기화"), "Claude usage and reset");
+    Assert(new Usage("Claude Code", null, cache?.Weekly).Format(ai with { Reset = true, Used = true }, now)!.Text
+        .Contains("주간 12% 사용(초기화"), "Claude usage and reset");
     Assert(new Usage("expired", new(10, now), null).Format(ai, now) is null, "Expired quota");
+    var geminiOnly = ai with { ClaudeGpt = false };
+    var claudeGptOnly = ai with { Gemini = false };
+    Assert(geminiOnly.Includes("Gemini Models") && geminiOnly.Includes("Gemini 4 Argon") &&
+        !geminiOnly.Includes("Claude and GPT models") && claudeGptOnly.Includes("Claude and GPT models") &&
+        !claudeGptOnly.Includes("Gemini Models") && claudeGptOnly.Includes(null), "Independent Antigravity groups");
+    Assert(!JsonSerializer.Deserialize<AiOptions>("""{"Antigravity":false}""")!.Includes("Gemini Models") &&
+        JsonSerializer.Deserialize<AiOptions>("""{"Antigravity":true}""")!.Includes("Claude and GPT models"),
+        "Preserve old Antigravity settings");
     var parsed = AntigravityUsageParser.Parse("""{"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[{"name":"Gemini","buckets":[{"window":"5h","remaining_fraction":0.75}]}]}}}""");
     Assert(parsed.Groups.Single().FiveHour?.RemainingPercent == 75 &&
         AntigravityUsageParser.Parse("""{"status":"SUCCESS","num_turns":1}""").Status == AntigravityParseStatus.Unsafe, "Antigravity usage only");
-    var mixed = new TickerState { Items = [new("memo")], FeedLines = ["feed"], AiLines = ["quota"] };
+    var mixed = new TickerState { Items = [new("memo")], FeedLines = ["feed"], AiLines = [new("quota")] };
     Assert(!mixed.Ai.Enabled && mixed.GetContent(now).Labels.Length == 2, "AI off by default");
     Assert((mixed with { Ai = ai with { Only = false } }).GetContent(now).Labels.Length == 3, "Mixed usage");
     var only = mixed with { Ai = ai };

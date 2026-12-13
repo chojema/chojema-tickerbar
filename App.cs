@@ -20,7 +20,7 @@ internal sealed class App : Application
         "Chojema TickerBar", "state.json");
     private TickerState state = new();
     private readonly AiUsage ai;
-    private string[] aiLines = [];
+    private UsageLine[] aiLines = [];
 
     public App() => ai = new AiUsage(UsageChanged);
 

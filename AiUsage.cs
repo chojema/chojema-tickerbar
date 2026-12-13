@@ -13,31 +13,49 @@ using static ChojemaTickerBar.UiText;
 namespace ChojemaTickerBar;
 
 internal sealed record AiOptions(bool Enabled = false, bool Codex = true, bool Claude = true,
-    bool Antigravity = true, bool Used = false, bool Reset = false, bool Only = false)
+    bool Antigravity = true, bool Used = false, bool Reset = false, bool Only = false,
+    bool Gemini = true, bool ClaudeGpt = true)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public bool OnlyEnabled => Enabled && Only;
+
+    public bool Includes(string? group)
+    {
+        if (group is null) return true;
+        if (!Antigravity) return false;
+        if (group.StartsWith("Gemini", StringComparison.OrdinalIgnoreCase)) return Gemini;
+        if (group.StartsWith("Claude", StringComparison.OrdinalIgnoreCase) ||
+            group.StartsWith("GPT", StringComparison.OrdinalIgnoreCase)) return ClaudeGpt;
+        return Gemini && ClaudeGpt;
+    }
 }
 
-internal sealed record Usage(string Name, UsageWindow? Five, UsageWindow? Week, CreditBalance? Credits = null)
+internal readonly record struct Gauge(int Offset, double Remaining);
+internal sealed record UsageLine(string Text, Gauge? Five = null, Gauge? Week = null);
+
+internal sealed record Usage(string Name, UsageWindow? Five, UsageWindow? Week, CreditBalance? Credits = null, string? Group = null)
 {
-    public string? Format(AiOptions options, DateTimeOffset now)
+    public UsageLine? Format(AiOptions options, DateTimeOffset now)
     {
-        var parts = new List<string>();
-        void Add(string label, UsageWindow? window)
+        var text = new StringBuilder(Name);
+        void Append(string part) => text.Append(text.Length == Name.Length ? "  " : "  /  ").Append(part);
+        Gauge? Add(string label, UsageWindow? window)
         {
-            if (window is null || window.HasExpired(now) || !double.IsFinite(window.UsedPercent)) return;
+            if (window is null || window.HasExpired(now) || !double.IsFinite(window.UsedPercent)) return null;
             var percent = options.Used ? Math.Clamp(window.UsedPercent, 0, 100) : window.RemainingPercent;
             var mode = options.Used ? T("사용", "used") : T("잔여", "left");
             var reset = options.Reset && window.ResetsAt is { } time
-                ? $" ({T("초기화", "resets")} {time.ToLocalTime():MM/dd HH:mm})" : "";
-            parts.Add($"{label} {percent:0.#}% {mode}{reset}");
+                ? $"{T("(초기화", " (resets")} {TickerItem.FormatSchedule(time, null)})" : "";
+            Append(label + " ");
+            var gauge = new Gauge(text.Length, window.RemainingPercent);
+            text.Append($"{percent:0.#}% {mode}{reset}");
+            return gauge;
         }
-        Add(T("5시간", "5h"), Five);
-        Add(T("주간", "Weekly"), Week);
-        if (Credits?.Unlimited == true) parts.Add(T("크레딧 무제한", "Unlimited credits"));
-        else if (Credits?.Balance is decimal balance) parts.Add(T($"크레딧 {balance}", $"{balance} credits"));
-        return parts.Count == 0 ? null : Name + "  " + string.Join("  /  ", parts);
+        var five = Add(T("5시간", "5h"), Five);
+        var week = Add(T("주간", "Weekly"), Week);
+        if (Credits?.Unlimited == true) Append(T("크레딧 무제한", "Unlimited credits"));
+        else if (Credits?.Balance is decimal balance) Append(T($"크레딧 {balance}", $"{balance} credits"));
+        return text.Length == Name.Length ? null : new UsageLine(text.ToString(), five, week);
     }
 }
 
@@ -46,8 +64,8 @@ internal sealed class AiUsage(Action changed)
     private readonly Dictionary<string, CancellationTokenSource> active = new();
     private readonly Dictionary<string, Usage[]> results = new();
     private volatile bool halted;
-    public string[] Lines { get; private set; } = [];
-    public string Status { get; private set; } = "";
+    public UsageLine[] Lines { get; private set; } = [];
+    public UsageLine[] Status { get; private set; } = [];
 
     public void Configure(AiOptions options)
     {
@@ -77,26 +95,29 @@ internal sealed class AiUsage(Action changed)
     private void Update(AiOptions options)
     {
         settings = options;
-        var lines = new List<string>();
-        var status = new List<string>();
+        var lines = new List<UsageLine>();
+        var status = new List<UsageLine>();
         foreach (string name in new[] { "Codex", "Claude Code", "Antigravity" })
         {
             if (!active.ContainsKey(name)) continue;
             if (!results.TryGetValue(name, out var data))
             {
-                status.Add(name + T(" 조회 중…", " loading…"));
+                status.Add(new(name + T(" 조회 중…", " loading…")));
                 continue;
             }
-            var formatted = data.Select(x => x.Format(options, DateTimeOffset.Now)).OfType<string>().ToArray();
+            var formatted = data.Where(x => options.Includes(x.Group)).Select(x => x.Format(options, DateTimeOffset.Now)).OfType<UsageLine>().ToArray();
             lines.AddRange(formatted);
             if (formatted.Length > 0) status.AddRange(formatted);
-            else status.Add(name + (name == "Antigravity" && halted
+            else status.Add(new(name + (name == "Antigravity" && halted
                 ? T(" 응답 형식이 달라 조회를 중단했습니다.", " unexpected response, polling stopped.")
-                : T(" 사용량 정보 없음", " usage unavailable")));
+                : T(" 사용량 정보 없음", " usage unavailable"))));
         }
-        Status = string.Join(Environment.NewLine, status);
+        Status = status.ToArray();
         Lines = lines.ToArray();
     }
+
+    internal static TimeSpan PollInterval(string service) =>
+        service == "Claude Code" ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(1);
 
     private async Task Poll(string service, CancellationToken token)
     {
@@ -120,7 +141,7 @@ internal sealed class AiUsage(Action changed)
                 Update(settings);
                 changed();
                 if (service == "Antigravity" && halted) return;
-                await Task.Delay(TimeSpan.FromSeconds(service == "Claude Code" ? 15 : 300), token);
+                await Task.Delay(PollInterval(service), token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -195,7 +216,7 @@ internal sealed class AiUsage(Action changed)
             var (status, groups) = AntigravityUsageParser.Parse(await process.StandardOutput.ReadToEndAsync(token));
             if (status == AntigravityParseStatus.Unsafe) halted = true;
             return groups.Select(g => new Usage("Antigravity " + AntigravityUsageParser.ShortName(g.Name),
-                g.FiveHour, g.Weekly)).ToArray();
+                g.FiveHour, g.Weekly, Group: g.Name)).ToArray();
 
             async Task<JsonNode> Reply(int id)
             {

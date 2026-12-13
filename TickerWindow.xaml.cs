@@ -187,7 +187,9 @@ public partial class TickerWindow : Window
                 if (index > 0)
                     block.Inlines.Add(new Run("     │     ") { Foreground = separator });
 
-                var run = new Run(labels[index]);
+                // Match only the original AI label, even when a memo has identical text.
+                var usage = state.AiLines.FirstOrDefault(line => ReferenceEquals(line.Text, labels[index]));
+                Inline run = usage is null ? new Run(labels[index]) : UsageDisplay.Render(usage, state.FontSize);
                 // Warning colours stay out of the white/mint alternation so they never read as decoration.
                 if (urgencies[index] != TickerUrgency.None)
                 {

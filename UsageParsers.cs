@@ -207,7 +207,6 @@ internal static class AntigravityUsageParser
         return (AntigravityParseStatus.Ok, result);
     }
 
-    /// <summary>The selected main group, else Gemini, else the first non-Argon group. Argon has its own section.</summary>
     /// <summary>Short form for the panel title: "Gemini Models" becomes "Gemini".</summary>
     public static string ShortName(string groupName)
     {

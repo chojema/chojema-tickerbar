@@ -532,7 +532,16 @@ public partial class EditorWindow : Window
         }
     }
 
-    internal void ShowUsage(string text) => AiStatus.Text = text;
+    internal void ShowUsage(UsageLine[] lines)
+    {
+        AiStatus.Inlines.Clear();
+        foreach (var line in lines)
+        {
+            if (AiStatus.Inlines.Count > 0)
+                AiStatus.Inlines.Add(new System.Windows.Documents.LineBreak());
+            AiStatus.Inlines.Add(UsageDisplay.Render(line, AiStatus.FontSize));
+        }
+    }
 
     private void ReadAiOptions()
     {
@@ -540,7 +549,8 @@ public partial class EditorWindow : Window
         AiEnabled.IsChecked = ai.Enabled;
         AiCodex.IsChecked = ai.Codex;
         AiClaude.IsChecked = ai.Claude;
-        AiAntigravity.IsChecked = ai.Antigravity;
+        AiGemini.IsChecked = ai.Antigravity && ai.Gemini;
+        AiClaudeGpt.IsChecked = ai.Antigravity && ai.ClaudeGpt;
         AiUsed.IsChecked = ai.Used;
         AiReset.IsChecked = ai.Reset;
         AiOnly.IsChecked = ai.Only;
@@ -548,9 +558,11 @@ public partial class EditorWindow : Window
 
     private void Ai_Click(object sender, RoutedEventArgs e)
     {
-        var ai = new AiOptions(AiEnabled.IsChecked == true, AiCodex.IsChecked == true,
-            AiClaude.IsChecked == true, AiAntigravity.IsChecked == true, AiUsed.IsChecked == true,
-            AiReset.IsChecked == true, AiOnly.IsChecked == true);
+        var ai = new AiOptions(
+            Enabled: AiEnabled.IsChecked == true, Codex: AiCodex.IsChecked == true, Claude: AiClaude.IsChecked == true,
+            Antigravity: AiGemini.IsChecked == true || AiClaudeGpt.IsChecked == true,
+            Used: AiUsed.IsChecked == true, Reset: AiReset.IsChecked == true, Only: AiOnly.IsChecked == true,
+            Gemini: AiGemini.IsChecked == true, ClaudeGpt: AiClaudeGpt.IsChecked == true);
         if (!ai.Codex && !ai.Claude && !ai.Antigravity)
         {
             ReadAiOptions();
