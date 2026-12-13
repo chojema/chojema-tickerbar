@@ -146,6 +146,11 @@ internal sealed record TickerState
         init => field = value is >= MinFontSize and <= MaxFontSize ? value : DefaultFontSize;
     } = DefaultFontSize;
     public string? Monitor { get; init; }
+    public AiOptions Ai { get; init => field = value ?? new(); } = new();
+
+    [JsonIgnore]
+    public string[] AiLines { get; init; } = [];
+
     public string? FeedSource { get; init; }
     public UiLanguage Language
     {
@@ -219,8 +224,8 @@ internal sealed record TickerState
     }
 
     public IEnumerable<TickerItem> ActiveItems(DateTimeOffset now) =>
-        (Content == TickerContent.FeedOnly ? [] : Items)
-        .Concat((Content == TickerContent.ItemsOnly ? [] : FeedLines).Select(line => new TickerItem(line, Pinned: true)))
+        (Ai.OnlyEnabled || Content == TickerContent.FeedOnly ? [] : Items)
+        .Concat((Ai.OnlyEnabled || Content == TickerContent.ItemsOnly ? [] : FeedLines).Concat(Ai.Enabled ? AiLines : []).Select(line => new TickerItem(line, Pinned: true)))
         .Where(item => !item.Completed &&
             (item.Deadline is not { } deadline || deadline > now || item.Repeat != RepeatInterval.None))
         .OrderBy(item => item.IsOverdue(now) ? 0 : item.CalendarDate is not null ? 2 : item.Pinned ? 1 : 3)

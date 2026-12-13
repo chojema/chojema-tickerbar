@@ -37,6 +37,7 @@ public partial class EditorWindow : Window
         this.save = save;
         this.refreshFeed = refreshFeed;
         InitializeComponent();
+        ReadAiOptions();
         Language = XmlLanguage.GetLanguage(English ? "en-US" : "ko-KR");
         LanguagePicker.SelectedIndex = (int)state.Language;
         LanguagePicker.SelectionChanged += Language_SelectionChanged;
@@ -529,6 +530,35 @@ public partial class EditorWindow : Window
             MessageBox.Show(this, T($"샘플 파일을 저장할 수 없습니다.\n\n{error.Message}", $"Cannot save the sample file.\n\n{error.Message}"), Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    internal void ShowUsage(string text) => AiStatus.Text = text;
+
+    private void ReadAiOptions()
+    {
+        var ai = state.Ai;
+        AiEnabled.IsChecked = ai.Enabled;
+        AiCodex.IsChecked = ai.Codex;
+        AiClaude.IsChecked = ai.Claude;
+        AiAntigravity.IsChecked = ai.Antigravity;
+        AiUsed.IsChecked = ai.Used;
+        AiReset.IsChecked = ai.Reset;
+        AiOnly.IsChecked = ai.Only;
+    }
+
+    private void Ai_Click(object sender, RoutedEventArgs e)
+    {
+        var ai = new AiOptions(AiEnabled.IsChecked == true, AiCodex.IsChecked == true,
+            AiClaude.IsChecked == true, AiAntigravity.IsChecked == true, AiUsed.IsChecked == true,
+            AiReset.IsChecked == true, AiOnly.IsChecked == true);
+        if (!ai.Codex && !ai.Claude && !ai.Antigravity)
+        {
+            ReadAiOptions();
+            Report(T("서비스를 하나 이상 선택하세요.", "Select at least one service."));
+            return;
+        }
+        if (!Persist(state with { Ai = ai }, T("AI 사용량 설정을 저장했습니다.", "AI usage settings saved.")))
+            ReadAiOptions();
     }
 
     private void Setting_Changed(object sender, RoutedEventArgs e)

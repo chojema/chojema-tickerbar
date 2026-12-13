@@ -19,6 +19,20 @@ internal sealed class App : Application
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Chojema TickerBar", "state.json");
     private TickerState state = new();
+    private readonly AiUsage ai;
+    private string[] aiLines = [];
+
+    public App() => ai = new AiUsage(UsageChanged);
+
+    private void UsageChanged()
+    {
+        editor?.ShowUsage(ai.Status);
+        if (aiLines.SequenceEqual(ai.Lines)) return;
+        aiLines = ai.Lines;
+        ticker?.Apply(DisplayState);
+    }
+
+    private TickerState DisplayState => state with { FeedLines = feedLines, AiLines = aiLines };
     private string[] feedLines = [];
     private readonly DispatcherTimer feedTimer = new() { Interval = TickerFeed.PollInterval };
     private TickerWindow? ticker;
@@ -121,6 +135,7 @@ internal sealed class App : Application
                 OpenEditor();
         };
 
+        ai.Configure(state.Ai);
         ToggleTicker();
         feedTimer.Tick += async (_, _) => await RefreshFeed();
         _ = RefreshFeed();
@@ -216,11 +231,12 @@ internal sealed class App : Application
         if (lines.SequenceEqual(feedLines))
             return;
         feedLines = lines;
-        ticker?.Apply(state with { FeedLines = feedLines });
+        ticker?.Apply(DisplayState);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        ai.Configure(new());
         feedTimer.Stop();
         tray?.Dispose();
         trayIcon?.Dispose();
@@ -237,7 +253,7 @@ internal sealed class App : Application
         }
 
         ticker = new TickerWindow();
-        ticker.Apply(state with { FeedLines = feedLines });
+        ticker.Apply(DisplayState);
         ticker.MouseDoubleClick += (_, click) =>
         {
             if (click.ChangedButton == System.Windows.Input.MouseButton.Left)
@@ -263,6 +279,7 @@ internal sealed class App : Application
         }
 
         editor = new EditorWindow(state, Save, RefreshFeed);
+        editor.ShowUsage(ai.Status);
         editor.Closed += (_, _) => editor = null;
         editor.Show();
     }
@@ -272,8 +289,14 @@ internal sealed class App : Application
         updated.Save(statePath);
         if (updated.FeedSource != state.FeedSource)
             feedLines = [];
+        if (state.Ai != updated.Ai)
+        {
+            ai.Configure(updated.Ai);
+            aiLines = ai.Lines;
+            editor?.ShowUsage(ai.Status);
+        }
         state = updated;
-        ticker?.Apply(updated with { FeedLines = feedLines });
+        ticker?.Apply(DisplayState);
     }
 
     // shortcut: light colours only, the tray menu does not follow Windows dark mode.

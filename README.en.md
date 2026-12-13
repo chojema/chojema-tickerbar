@@ -45,6 +45,15 @@ To start the app at sign-in, turn on **Start at Windows sign-in** at the bottom 
 
 The left end of the bar shows the input mode of the current window (**한** for Korean, **A** for English), and the right end shows today's date. You can hide either label in Display settings.
 
+### AI usage
+
+Double-click the ticker, open **AI usage**, and turn on **Show AI usage on the ticker**. It is off by default. Select services and show remaining or used percentages for the 5-hour and weekly limits, with optional reset times.
+
+- For Codex and Antigravity, install and sign in to each CLI. The ticker checks every 5 minutes.
+- For Claude Code, enable status line integration in AIUsageWidget and start a session. The ticker reads the local usage file every 15 seconds.
+
+**Show only AI usage** hides appointments, notes, and shared messages. AI usage stays visible even in shared messages only mode. Turn off AI usage before sharing your screen if needed.
+
 ## Data location
 
 `%LOCALAPPDATA%\Chojema TickerBar\state.json`

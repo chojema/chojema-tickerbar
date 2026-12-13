@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../AiUsage.cs" />
+    <Compile Include="../UsageParsers.cs" />
     <Compile Include="../UiText.cs" Link="UiText.cs" />
     <Compile Include="../TickerState.cs" Link="TickerState.cs" />
     <Compile Include="../StartupRegistration.cs" Link="StartupRegistration.cs" />
