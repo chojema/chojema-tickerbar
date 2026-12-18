@@ -73,10 +73,22 @@ public partial class EditorWindow : Window
         };
         ShowItems(-1);
         var monitors = new List<MonitorOption> { new(T("기본 모니터 따라가기", "Follow the main display"), null) };
-        foreach (var screen in Forms.Screen.AllScreens)
+        var screens = Forms.Screen.AllScreens;
+        foreach (var screen in screens)
         {
             string name = screen.DeviceName[4..];
-            monitors.Add(new(screen.Primary ? T($"{name} (주 모니터)", $"{name} (main display)") : name, screen.DeviceName));
+            string label = screen.Primary ? T($"{name} (주 모니터)", $"{name} (main display)") : name;
+            monitors.Add(new(label, screen.DeviceName));
+            if (screens.Length < 2) continue;
+            var box = new CheckBox { Content = label, Tag = screen.DeviceName, Margin = new Thickness(0, 8, 24, 0) };
+            box.Checked += MonitorCheck_Changed;
+            box.Unchecked += MonitorCheck_Changed;
+            MonitorChecks.Children.Add(box);
+        }
+        if (screens.Length > 1)
+        {
+            monitors.Add(new(T("모든 모니터", "All displays"), TickerState.AllMonitors));
+            monitors.Add(new(T("여러 모니터 선택", "Choose displays"), ChooseMonitors));
         }
 
         MonitorPicker.ItemsSource = monitors;
@@ -100,9 +112,11 @@ public partial class EditorWindow : Window
         syncing = true;
         Sync(state);
         FeedSourceText.Text = state.FeedSource ?? "";
-        MonitorPicker.SelectedValue = state.Monitor;
+        MonitorPicker.SelectedValue = state.Monitor?.Contains(TickerState.MonitorSeparator) == true
+            ? ChooseMonitors : state.Monitor;
         if (MonitorPicker.SelectedIndex < 0)
             MonitorPicker.SelectedIndex = 0;
+        ShowMonitorChecks();
         EdgePicker.SelectedIndex = state.AtBottom ? 1 : 0;
         DirectionPicker.SelectedIndex = state.MoveLeftToRight ? 1 : 0;
         UpdateFontSizeControls();
@@ -114,15 +128,49 @@ public partial class EditorWindow : Window
 
     private void Monitor_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (syncing || MonitorPicker.SelectedItem is not MonitorOption selected || selected.DeviceName == state.Monitor)
+        if (syncing || MonitorPicker.SelectedItem is not MonitorOption selected)
             return;
 
-        if (Persist(state with { Monitor = selected.DeviceName }, T($"티커 표시 모니터를 저장했습니다. ({selected.Label})", $"Display saved. ({selected.Label})")))
+        // Choosing starts from the displays showing the ticker now; saving waits for a box to change.
+        if (selected.DeviceName != ChooseMonitors && selected.DeviceName != state.Monitor &&
+            !Persist(state with { Monitor = selected.DeviceName }, T($"티커 표시 모니터를 저장했습니다. ({selected.Label})", $"Display saved. ({selected.Label})")))
+        {
+            MonitorPicker.SelectionChanged -= Monitor_SelectionChanged;
+            MonitorPicker.SelectedItem = e.RemovedItems.Count == 0 ? null : e.RemovedItems[0];
+            MonitorPicker.SelectionChanged += Monitor_SelectionChanged;
+        }
+        syncing = true;
+        ShowMonitorChecks();
+        syncing = false;
+    }
+
+    private void ShowMonitorChecks()
+    {
+        MonitorChecks.Visibility = Equals(MonitorPicker.SelectedValue, ChooseMonitors) ? Visibility.Visible : Visibility.Collapsed;
+        var boxes = MonitorChecks.Children.OfType<CheckBox>().ToArray();
+        var shown = TickerState.TargetMonitors(state.Monitor, boxes.Select(box => (string)box.Tag).ToArray(),
+            Forms.Screen.PrimaryScreen?.DeviceName ?? "");
+        foreach (var box in boxes)
+            box.IsChecked = shown.Contains((string)box.Tag);
+    }
+
+    private void MonitorCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncing)
             return;
 
-        MonitorPicker.SelectionChanged -= Monitor_SelectionChanged;
-        MonitorPicker.SelectedItem = e.RemovedItems.Count == 0 ? null : e.RemovedItems[0];
-        MonitorPicker.SelectionChanged += Monitor_SelectionChanged;
+        var box = (CheckBox)sender;
+        var chosen = MonitorChecks.Children.OfType<CheckBox>().Where(item => item.IsChecked == true)
+            .Select(item => (string)item.Tag).ToArray();
+        if (chosen.Length > 0 && Persist(state with { Monitor = string.Join(TickerState.MonitorSeparator, chosen) },
+                T($"티커 표시 모니터를 저장했습니다. ({chosen.Length}개)", $"Displays saved. ({chosen.Length})")))
+            return;
+
+        if (chosen.Length == 0)
+            Report(T("모니터를 하나 이상 고르세요.", "Choose at least one display."));
+        syncing = true;
+        box.IsChecked = !box.IsChecked;
+        syncing = false;
     }
 
     private void Items_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -728,5 +776,11 @@ public partial class EditorWindow : Window
         UIElementAutomationPeer.FromElement(Feedback)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
-    private sealed record MonitorOption(string Label, string? DeviceName);
+    private sealed record MonitorOption(string Label, string? DeviceName)
+    {
+        // Screen readers announce the item by this text.
+        public override string ToString() => Label;
+    }
+    // Picker value that reveals the display check boxes; never saved as such.
+    private const string ChooseMonitors = ";";
 }

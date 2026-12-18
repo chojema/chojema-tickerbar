@@ -120,6 +120,15 @@ try
         }
     }
 
+    string[] screens = [@"\\.\DISPLAY1", @"\\.\DISPLAY2", @"\\.\DISPLAY3"];
+    Assert(TickerState.TargetMonitors(null, screens, screens[1]).SequenceEqual([screens[1]]) &&
+        TickerState.TargetMonitors("*", screens, screens[1]).SequenceEqual(screens) &&
+        TickerState.TargetMonitors($@"{screens[2]};\\.\DISPLAY9;{screens[0]}", screens, screens[1])
+            .SequenceEqual([screens[0], screens[2]]) &&
+        TickerState.TargetMonitors(@"\\.\DISPLAY9", screens, screens[1]).SequenceEqual([screens[1]]) &&
+        TickerState.TargetMonitors("*", [], "").SequenceEqual([""]),
+        "Monitor selection should resolve one, several or all connected displays and fall back to the main one.");
+
     state.Save(path);
     var loaded = TickerState.Load(path);
     Assert(loaded.AtBottom && !loaded.AlwaysOnTop && loaded.Items.SequenceEqual(state.Items),

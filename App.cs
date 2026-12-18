@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -44,13 +45,15 @@ internal sealed class App : Application
         editor?.ShowUsage(ai.Status);
         if (aiLines.SequenceEqual(ai.Lines)) return;
         aiLines = ai.Lines;
-        ticker?.Apply(DisplayState);
+        ApplyTickers();
     }
 
     private TickerState DisplayState => state with { FeedLines = feedLines, AiLines = aiLines };
     private string[] feedLines = [];
     private readonly DispatcherTimer feedTimer = new() { Interval = TickerFeed.PollInterval };
-    private TickerWindow? ticker;
+    private readonly Dictionary<string, TickerWindow> tickers = [];
+    private bool tickerShown;
+    private bool retiringTickers;
     private EditorWindow? editor;
     private Forms.ContextMenuStrip? menu;
     private Forms.ToolStripItem? toggle;
@@ -151,6 +154,7 @@ internal sealed class App : Application
         };
 
         ai.Configure(state.Ai);
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplaysChanged;
         ToggleTicker();
         feedTimer.Tick += async (_, _) => await RefreshFeed();
         _ = RefreshFeed();
@@ -246,12 +250,13 @@ internal sealed class App : Application
         if (lines.SequenceEqual(feedLines))
             return;
         feedLines = lines;
-        ticker?.Apply(DisplayState);
+        ApplyTickers();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         countdown.Stop();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
         ai.Configure(new());
         feedTimer.Stop();
         tray?.Dispose();
@@ -262,26 +267,61 @@ internal sealed class App : Application
 
     private void ToggleTicker()
     {
-        if (ticker is not null)
-        {
-            ticker.Close();
-            return;
-        }
+        tickerShown = !tickerShown;
+        toggle!.Text = tickerShown ? T("티커 숨기기", "Hide ticker") : T("티커 표시", "Show ticker");
+        if (tickerShown)
+            ApplyTickers();
+        else
+            RetireTickers(tickers.Keys);
+    }
 
-        ticker = new TickerWindow();
-        ticker.Apply(DisplayState);
-        ticker.MouseDoubleClick += (_, click) =>
+    // Plugging in or removing a display changes which windows "all displays" needs.
+    private void DisplaysChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(ApplyTickers);
+
+    // Keeps one ticker window on each selected display and passes them the current state.
+    private void ApplyTickers()
+    {
+        if (!tickerShown)
+            return;
+
+        var targets = TickerState.TargetMonitors(state.Monitor,
+            Forms.Screen.AllScreens.Select(screen => screen.DeviceName).ToArray(),
+            Forms.Screen.PrimaryScreen?.DeviceName ?? "");
+        RetireTickers(tickers.Keys.Except(targets));
+        var display = DisplayState;
+        foreach (string name in targets)
         {
-            if (click.ChangedButton == System.Windows.Input.MouseButton.Left)
-                OpenEditor();
-        };
-        ticker.Closed += (_, _) =>
-        {
-            ticker = null;
-            toggle!.Text = T("티커 표시", "Show ticker");
-        };
-        toggle!.Text = T("티커 숨기기", "Hide ticker");
-        ticker.Show();
+            if (tickers.TryGetValue(name, out var ticker))
+            {
+                ticker.Apply(display);
+                continue;
+            }
+
+            ticker = new TickerWindow(name);
+            ticker.Apply(display);
+            ticker.MouseDoubleClick += (_, click) =>
+            {
+                if (click.ChangedButton == System.Windows.Input.MouseButton.Left)
+                    OpenEditor();
+            };
+            ticker.Closed += (_, _) =>
+            {
+                tickers.Remove(name);
+                // A window closed by Windows rather than by the app hides the whole ticker, as before.
+                if (!retiringTickers && tickerShown)
+                    ToggleTicker();
+            };
+            tickers[name] = ticker;
+            ticker.Show();
+        }
+    }
+
+    private void RetireTickers(IEnumerable<string> names)
+    {
+        retiringTickers = true;
+        foreach (string name in names.ToArray())
+            tickers[name].Close();
+        retiringTickers = false;
     }
 
     private void OpenEditor()
@@ -313,7 +353,7 @@ internal sealed class App : Application
             editor?.ShowUsage(ai.Status);
         }
         state = updated;
-        ticker?.Apply(DisplayState);
+        ApplyTickers();
     }
 
     // shortcut: light colours only, the tray menu does not follow Windows dark mode.

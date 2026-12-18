@@ -30,9 +30,11 @@ public partial class TickerWindow : Window
     private bool movingRight;
     private string[] labels = [];
     private TickerUrgency[] urgencies = [];
+    private readonly string deviceName;
 
-    public TickerWindow()
+    public TickerWindow(string deviceName)
     {
+        this.deviceName = deviceName;
         InitializeComponent();
         refreshTimer.Tick += (_, _) => RefreshContent();
         inputTimer.Tick += (_, _) => RefreshInputMode();
@@ -47,8 +49,7 @@ public partial class TickerWindow : Window
 
     internal void Apply(TickerState updated)
     {
-        bool reposition = state.FontSize != updated.FontSize || state.AtBottom != updated.AtBottom ||
-            state.Monitor != updated.Monitor;
+        bool reposition = state.FontSize != updated.FontSize || state.AtBottom != updated.AtBottom;
         state = updated;
         FontSize = updated.FontSize;
         InputLanguageBadge.Width = Math.Max(44, updated.FontSize + 16);
@@ -123,7 +124,7 @@ public partial class TickerWindow : Window
         if (handle == IntPtr.Zero)
             return;
 
-        var screen = Forms.Screen.AllScreens.FirstOrDefault(candidate => candidate.DeviceName == state.Monitor)
+        var screen = Forms.Screen.AllScreens.FirstOrDefault(candidate => candidate.DeviceName == deviceName)
             ?? Forms.Screen.PrimaryScreen;
         if (screen is null)
             return;

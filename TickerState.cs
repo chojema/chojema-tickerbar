@@ -145,7 +145,22 @@ internal sealed record TickerState
         get;
         init => field = value is >= MinFontSize and <= MaxFontSize ? value : DefaultFontSize;
     } = DefaultFontSize;
+    public const string AllMonitors = "*";
+    public const char MonitorSeparator = ';';
+
+    // null follows the main display; AllMonitors or device names joined by MonitorSeparator select several.
     public string? Monitor { get; init; }
+
+    // Connected device names to show the ticker on, in connection order; falls back to the main display.
+    public static string[] TargetMonitors(string? monitor, string[] connected, string primary)
+    {
+        if (monitor == AllMonitors && connected.Length > 0)
+            return connected;
+        var chosen = monitor?.Split(MonitorSeparator) ?? [];
+        var targets = connected.Where(chosen.Contains).ToArray();
+        return targets.Length > 0 ? targets : [primary];
+    }
+
     public AiOptions Ai { get; init => field = value ?? new(); } = new();
 
     [JsonIgnore]

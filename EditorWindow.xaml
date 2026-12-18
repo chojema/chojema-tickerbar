@@ -338,15 +338,19 @@
                         </Border>
 
                         <Border Style="{StaticResource SettingCard}">
-                            <DockPanel>
-                                <ComboBox x:Name="MonitorPicker" DockPanel.Dock="Right" Width="240" Margin="24,0,0,0" VerticalAlignment="Center"
-                                          DisplayMemberPath="Label" SelectedValuePath="DeviceName"
-                                          AutomationProperties.LabeledBy="{Binding ElementName=MonitorTitle}" />
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock x:Name="MonitorTitle" Text="{local:T '표시 모니터', 'Display'}" Style="{StaticResource SettingTitle}" />
-                                    <TextBlock Text="{local:T '티커를 띄울 화면입니다.', 'The screen that shows the ticker.'}" Style="{StaticResource Caption}" />
-                                </StackPanel>
-                            </DockPanel>
+                            <StackPanel>
+                                <DockPanel>
+                                    <ComboBox x:Name="MonitorPicker" DockPanel.Dock="Right" Width="240" Margin="24,0,0,0" VerticalAlignment="Center"
+                                              DisplayMemberPath="Label" SelectedValuePath="DeviceName"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=MonitorTitle}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="MonitorTitle" Text="{local:T '표시 모니터', 'Display'}" Style="{StaticResource SettingTitle}" />
+                                        <TextBlock Text="{local:T '티커를 띄울 화면입니다. 모니터가 두 개 이상이면 여러 화면에 함께 띄울 수 있습니다.', 'The screen that shows the ticker. With two or more displays, you can show it on several at once.'}" Style="{StaticResource Caption}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <WrapPanel x:Name="MonitorChecks" Visibility="Collapsed" Margin="0,4,0,0"
+                                           AutomationProperties.Name="{local:T '티커를 띄울 모니터', 'Displays that show the ticker'}" />
+                            </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource SettingCard}">
